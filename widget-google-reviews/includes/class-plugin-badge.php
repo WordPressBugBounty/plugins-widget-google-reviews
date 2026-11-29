@@ -96,7 +96,7 @@ class Plugin_Badge extends Plugin_Step_Page {
         return array_merge(Core::badge_option_keys(), array('rating_layout', 'style_vars', 'anonym_avatar', 'theme'));
     }
 
-    // What the badge tiles and the badge editor need beside the plugin's renders: the businesses for the "Top rated" gate, the popup.
+    // What the badge tiles and the badge editor need beside the plugin's renders: the businesses for the "Top rated" gate.
     public function preview_data($pids, $post_id = 0) {
         if (empty($pids)) {
             return self::sample();
@@ -127,18 +127,10 @@ class Plugin_Badge extends Plugin_Step_Page {
                 'wr'       => $summary->wr,
             ));
         }
-        $popup = function($anonym) use ($data) {
-            $data['options']->anonym_avatar = $anonym;
-            ob_start();
-            (new View())->render_popup($data['reviews'], $data['options']);
-            return ob_get_clean();
-        };
         return array(
-            'bizs'         => $bizs,
-            'live'         => Badge_Live::build($data['reviews']),
-            'popup'        => $popup(false),
-            'popup_anonym' => $popup(true),
-            'sample'       => false,
+            'bizs'   => $bizs,
+            'live'   => Badge_Live::build($data['reviews']),
+            'sample' => false,
         );
     }
 
@@ -164,11 +156,11 @@ class Plugin_Badge extends Plugin_Step_Page {
         );
     }
 
-    // A widget saved as a slider, grid, list or rating drops that design's keys when it becomes a badge.
+    // $options answers for the badge's keys and the settings. A widget saved as a slider, grid, list or rating drops that design's keys when it becomes a badge.
     private function badge_content($pids, $options, $old = null, $langs = array()) {
-        $own = array_merge(self::keys(), array('view_mode'));
+        $own = array_merge(self::keys(), array('view_mode'), Plugin_Theme::SETTINGS);
         if ($old && ($old['options']['view_mode'] ?? '') !== 'badge') {
-            $own = array_merge($own, array_diff(Plugin_Theme::KEYS, Plugin_Theme::SETTINGS));
+            $own = array_merge($own, Plugin_Theme::KEYS);
         }
         return $this->content($pids, $options, $old, $langs, $own, array('view_mode' => 'badge'));
     }
@@ -190,7 +182,9 @@ class Plugin_Badge extends Plugin_Step_Page {
             $title = '';
         }
 
-        $content = $this->badge_content($pids, $this->posted_options(self::keys()), $old, $this->langs());
+        $raw = $this->posted_options();
+        $options = self::pick($raw, self::keys()) + self::values($raw, Plugin_Theme::SETTINGS);
+        $content = $this->badge_content($pids, $options, $old, $this->langs());
         $post_id = $this->save_feed($post_id, $title, $content, 'badge');
 
         $current = (int) get_option(self::GLOBAL_OPTION);

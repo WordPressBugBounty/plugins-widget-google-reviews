@@ -64,6 +64,7 @@ class Google_Api_Old {
             }
 
             if ($db_save) {
+                $data->cached = !empty($json->cached);
                 $this->dao->save($data, $local_img);
             }
 

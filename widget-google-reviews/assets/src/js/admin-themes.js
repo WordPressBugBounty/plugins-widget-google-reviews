@@ -5,8 +5,8 @@ function grw_themes_page() {
     if (!root || !window.rpi || !rpi.Badge) return;
 
     const V0 = JSON.parse(root.dataset.vars), C = V0.cards, M = GRW_MODEL, D = V0.defaults || {};
-    const BADGE_DEFAULTS = {badge_pos: D.badge_pos, badge_tone: D.badge_tone, badge_click: D.badge_click};
-    const CFG = {themes: C.themes, shadows: C.shadows, legacy: C.legacy, badge: BADGE_DEFAULTS, designRows};
+    const BADGE_DEFAULTS = M.badgeBase(D);
+    const CFG = {themes: C.themes, shadows: C.shadows, legacy: C.legacy, badge: BADGE_DEFAULTS, designRows, settings};
     const LAYOUTS = [['slider', 'Slider'], ['grid', 'Grid']];
     // Layouts without cards: one look each.
     const PLAIN = [['list', 'List'], ['rating', 'Rating']];
@@ -68,10 +68,13 @@ function grw_themes_page() {
         fit();
     }
 
+    // What every pick starts from: the widget's settings (Plugin_Theme::SETTINGS), which no design holds. A new widget has none.
+    function settings() { return M.carried(state.options, V0.settings); }
+
     // The design copied into the widget as the gallery shows it: the shared toggles (dark, anonymize, stars colour) ride along.
     function pickTheme(t) {
         const sh = state.shared;
-        state.options = M.applyTheme({}, t);
+        state.options = M.applyTheme(settings(), t);
         state.options.theme = t.id;
         state.options.style_vars = galleryVars(t);
         // The design's own light look, for "Dark site background" switched off on step 2 after a pick made with it on.
@@ -84,25 +87,19 @@ function grw_themes_page() {
         state.presetName = null;
     }
 
-    // The design copied into the widget as a pick on step 1 does it, with the gallery toggles as the widget has them: a badge keeps
-    // its position, every widget its hidden reviews.
+    // The design copied into the widget as a pick on step 1 does it, with the gallery toggles as the widget has them; a badge keeps a position its form can take.
     function applyDesign(t) {
         const o = state.options;
         Object.assign(state.shared, {dark: !!o.dark_theme, anonym: !!o.anonym_avatar});
-        const hidden = o.hidden;
-        if (t.opts.view_mode === 'badge') {
-            // A badge picked for a widget saved as a slider, grid, list or rating is not on the site: its switch is on the Publish step.
-            if (isTheme(W.savedOptions())) state.global = false;
-            kit.pick(t, {badge_pos: o.badge_pos, anonym_avatar: o.anonym_avatar});
-        } else pickTheme(t);
-        if (hidden) state.options.hidden = hidden;
+        if (t.opts.view_mode === 'badge') kit.pick(t, {badge_pos: M.posFits(o.badge_pos, t.opts.badge_bar) ? o.badge_pos : undefined, anonym_avatar: o.anonym_avatar || undefined});
+        else pickTheme(t);
     }
 
     // Back to the design picked last (the options' theme; a widget saved without one takes its layout's first design). False when
     // no design is known.
     function resetTheme() {
         const o = state.options;
-        const t = C.themes.find(x => x.id === o.theme) || (theme() ? null : C.themes.find(x => x.name === state.presetName)) || M.defaultTheme(C.themes, o.view_mode);
+        const t = C.themes.find(x => x.id === o.theme) || (theme() ? null : kit.named()) || M.defaultTheme(C.themes, o.view_mode);
         if (!t) return false;
         applyDesign(t);
         return true;
@@ -270,6 +267,7 @@ function grw_themes_page() {
     /* ------------------------------------------------------------ step 2 */
 
     function renderEditor(ctx) {
+        if (C.format) aiHelper(ctx.foot);
         if (!theme()) return kit.editor(ctx);
         const o = state.options, ui = ctx.ui, stage = ctx.stage;
         const cards = () => hasCards(o.view_mode);
@@ -506,7 +504,7 @@ function grw_themes_page() {
         const skinChanged = () => { o.style_vars = M.withCard(o.style_vars, skin, C.shadows); W.paint(stage, o.style_vars); };
         const sk = cards() ? W.controls(ctx.side, skin, () => { skinChanged(); sync(); }) : null;
         const skinColor = (key, label, cond) => ({type: 'color', hex: true, label, get: () => skin[key], set: v => { skin[key] = v; skinChanged(); }, if: cond});
-        const skinSlider = (key, label, min, max, step, unit) => ({type: 'slider', label, min, max, step, unit, get: () => skin[key], set: v => { skin[key] = +v; skinChanged(); }});
+        const skinSlider = (key, label, min, max, step, unit, cond) => ({type: 'slider', label, min, max, step, unit, get: () => skin[key], set: v => { skin[key] = +v; skinChanged(); }, if: cond});
         sync = ui.table([
             {title: 'Layout', open: true, rows: designRows()},
             {title: 'Header', open: false, rows: [
@@ -554,6 +552,7 @@ function grw_themes_page() {
                 {type: 'seg', key: 'bg', label: 'Background', items: [['color', 'Color'], ['gradient', 'Gradient'], ['none', 'None']]},
                 skinColor('bg1', 'Background color', () => skin.bg !== 'none'),
                 skinColor('bg2', 'Gradient end color', () => skin.bg === 'gradient'),
+                skinSlider('angle', 'Gradient angle', 0, 360, 1, '°', () => skin.bg === 'gradient'),
                 {type: 'toggle', key: 'border', label: 'Border'},
                 skinColor('borderColor', 'Border color', () => !!skin.border),
                 {type: 'select', key: 'shadow', label: 'Shadow', items: [['none', 'None'], ['light', 'Light'], ['soft', 'Soft'], ['grw', 'Classic']]},
@@ -637,8 +636,6 @@ function grw_themes_page() {
             ]}
         ]);
 
-        if (cards() && C.format) aiHelper(ctx.foot);
-
         // Variables paint, the rest is a render; the device buttons only change the stage width.
         return key => {
             if (key === 'device') return;
@@ -665,7 +662,7 @@ function grw_themes_page() {
         const prompt = h('button', {type: 'button', class: 'button button-small'}, 'Copy prompt');
         const pick = h('div', {class: 'grw-ai-pick', role: 'group', 'aria-label': 'AI chats'});
         const field = h('textarea', {class: 'grw-pl-textarea', rows: 3, spellcheck: 'false', 'aria-label': 'The AI chat\'s code',
-            placeholder: '{"opts":{"card_layout":"stars|text"},\n"vars":{"--card-bg":"#ffffff"}}'});
+            placeholder: '{"opts":{"rating_layout":"stars+based"},\n"vars":{}}'});
         const go = h('button', {type: 'button', class: 'button button-primary'}, 'Apply');
         const errors = h('div', {class: 'grw-card-error grw-ai-errors', role: 'alert', hidden: true});
         const tip = h('div', {class: 'grw-pl-hint'}, 'Not right yet? Tell the AI chat what to change and paste its new code.');
@@ -712,13 +709,14 @@ function grw_themes_page() {
         const apply = answer => {
             ai.chat = true;
             field.value = '';
-            const t = M.readTheme(answer, C.shadows);
+            const t = M.readTheme(answer, C.shadows, state.options.view_mode);
             if (!t || t.errors) return fail(t && t.errors);
             // Beside the preview the window stays for the next code; where the columns stack it lies over the preview and would hide the result.
             const r = box.getBoundingClientRect(), s = state.stage.getBoundingClientRect();
             ai.open = r.left >= s.right || r.right <= s.left;
-            const was = {options: state.options, light: state.light, darkened: state.darkened, kept: state.kept};
-            state.options = M.applyCode(state.options, t, C.shadows, D);
+            const was = {options: state.options, light: state.light, darkened: state.darkened, kept: state.kept, presetName: state.presetName};
+            state.options = M.applyCode(state.options, t, C.shadows, D, V0.settings);
+            kit.fit();
             state.light = state.darkened = null;
             state.kept = {};
             redraw();
@@ -727,8 +725,10 @@ function grw_themes_page() {
         };
         prompt.onclick = () => {
             ai.chat = true;
-            copy(prompt, C.format + '\nMy widget is a ' + state.options.view_mode + ' on a ' + (state.options.dark_theme ? 'dark' : 'light') + ' page. Its current code: ' +
-                JSON.stringify(M.codeOf(state.options, C.shadows, D)));
+            const o = state.options;
+            copy(prompt, C.format.replace('{OPTIONS}', () => M.codeOptions(D)) + '\nMy widget is a ' + o.view_mode +
+                (o.view_mode === 'badge' ? ' in the ' + o.badge_tone + ' tone' : ' on a ' + (o.dark_theme ? 'dark' : 'light') + ' page') +
+                '. Its current code: ' + JSON.stringify(M.codeOf(o, C.shadows, D)));
         };
         CHATS.forEach(([name, url, size]) => {
             const b = h('button', {type: 'button', class: 'button', title: name, 'aria-label': 'Open ' + name + ' in a new tab'}, '<img src="' + C.img + 'chat-' + name.toLowerCase() + '.svg" width="' + size + '" height="' + size + '" alt="">');

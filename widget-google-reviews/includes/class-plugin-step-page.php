@@ -166,13 +166,13 @@ abstract class Plugin_Step_Page {
         return array_map(function($lang) { return is_string($lang) ? sanitize_text_field($lang) : ''; }, is_array($raw) ? array_values($raw) : array());
     }
 
-    // The posted options limited to $keys; empty and false values are left to the defaults, except an empty choice
-    // over a default that is not empty (a badge's label icon "None"), which the default would otherwise replace.
-    protected function posted_options($keys) {
-        $raw = isset($_POST['options']) ? json_decode(wp_unslash($_POST['options']), true) : array();
-        return self::pick(is_array($raw) ? $raw : array(), $keys);
+    protected function posted_options() {
+        $raw = isset($_POST['options']) ? json_decode(wp_unslash($_POST['options']), true) : null;
+        return is_array($raw) ? $raw : array();
     }
 
+    // $raw limited to $keys whose defaults are false or empty: empty and false values are left to the defaults, except an empty
+    // choice over a default that is not empty (a badge's label icon "None"), which the default would otherwise replace.
     protected static function pick($raw, $keys) {
         $defaults = Core::get_default_options();
         $options = array();
@@ -181,6 +181,18 @@ abstract class Plugin_Step_Page {
                 continue;
             }
             $options[$key] = is_bool($raw[$key]) ? $raw[$key] : sanitize_text_field((string) $raw[$key]);
+        }
+        return $options;
+    }
+
+    // $raw limited to $keys that may default to true, so a false value is kept; an empty one stands for the default, except for
+    // cache, where it is the choice "no cache".
+    protected static function values($raw, $keys) {
+        $options = array();
+        foreach ($keys as $key) {
+            if (!isset($raw[$key]) || ($raw[$key] === '' && $key !== 'cache')) continue;
+            if (is_bool($raw[$key])) $options[$key] = $raw[$key];
+            else $options[$key] = $key === 'css_vars' ? sanitize_textarea_field((string) $raw[$key]) : sanitize_text_field((string) $raw[$key]);
         }
         return $options;
     }

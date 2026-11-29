@@ -6,6 +6,9 @@ use WP_Rplg_Google_Reviews\Includes\Core\Database;
 
 class Debug_Info {
 
+    // Public half of CHECKCONN_KEY in app.richplugins.com .env, which /sadmin/checkconn/decrypt uses.
+    const PUBLIC_KEY = 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6Lmr8VZdU/4BOIrI5wc4orzB14G2WjyzlM4JeS/5IyKMe5u8bFAz5yi7pod6VqDDJRwW69E1cj3VQXe6Z3gcTzxttM9dOLdSStFV7erzUA6nFHkikwkdnepmTFpdTzoFBHGHghHTzdjR7Mn5HcPMzaJxfBDA4eiHT+64c+igJjWyR67ctUYYPy0JCYiFk7p+qEpbteEJNxC4etGDN/nG6rDiQSE0Hh0q+zfJnwWt6Z974Lbj1+jSIdy3FVhPKOlY9d8A7LNzHgqGX9AsRknlKpg0KsiRAR3U6rry3xHtU2CygHU/yksNv/K059h4Urao7j2wmIHOBgWamhqmtWJ44QIDAQAB';
+
     private $activator;
     private $feed_deserializer;
 
@@ -40,11 +43,8 @@ if (!function_exists('wp_get_theme')) {
 ?>
 
 Outgoing HTTPS requests: <?php
-$res = wp_remote_get('https://app.richplugins.com/checkconn?key=' . md5(get_option('grw_auth_code')));
-$body = wp_remote_retrieve_body($res);
-if (strpos($body, 'success:') !== false) {
-    $body_split = explode(':', $body);
-    $rand_key = $body_split[1];
+$res = wp_remote_get('https://app.richplugins.com/checkconn');
+if (strpos(wp_remote_retrieve_body($res), 'success:') !== false) {
     echo 'Outgoing HTTPS requests are open';
 } else {
     echo 'Outgoing HTTPS requests are closed';
@@ -56,12 +56,9 @@ Plugin Version: <?php echo esc_html(GRW_VERSION); ?>
 Settings:
 <?php foreach ($this->activator->options() as $opt) {
     $val = get_option($opt);
-    if ($opt == 'grw_google_api_key' && $val) {
-        echo esc_html($opt . ': ' . (isset($rand_key) ? 'encrypted(' . $this->encrypt($val, $rand_key) . ')' : 'saved') . "\n");
+    if (($opt == 'grw_google_api_key' || $opt == 'grw_auth_code') && $val) {
+        echo esc_html($opt . ': ' . $this->encrypt($val) . "\n");
     } else {
-        if ($opt == 'grw_auth_code') {
-            $val = md5($val);
-        }
         echo esc_html($opt . ': ' . $val . "\n");
     }
 }
@@ -136,18 +133,12 @@ $stats_error   = $wpdb->last_error; ?>
 
     }
 
-    private function encrypt($text, $key) {
-        $cipher = 'aes-256-cbc';
-        if (in_array($cipher, openssl_get_cipher_methods())) {
-            $ivlen = openssl_cipher_iv_length($cipher);
-            $iv = openssl_random_pseudo_bytes($ivlen);
-            $encrypted = openssl_encrypt($text, $cipher, $key, $options=OPENSSL_RAW_DATA, $iv);
-            $ciphertext = base64_encode($iv.$encrypted);
-            if (!empty($ciphertext)) {
-                $ciphertext = str_replace("+", "%2b", $ciphertext);
-            }
-            return $ciphertext;
+    private function encrypt($text) {
+        $pem = "-----BEGIN PUBLIC KEY-----\n" . chunk_split(self::PUBLIC_KEY, 64, "\n") . "-----END PUBLIC KEY-----\n";
+        if (function_exists('openssl_public_encrypt') && openssl_public_encrypt($text, $encrypted, $pem, OPENSSL_PKCS1_OAEP_PADDING)) {
+            return 'encrypted(' . rtrim(strtr(base64_encode($encrypted), '+/', '-_'), '=') . ')';
         }
+        return 'saved';
     }
 
 }

@@ -330,7 +330,7 @@ function grw_steps(root, cfg) {
         state.feedId = res.result.id;
         if (res.result.title) state.title = res.result.title;
         if ('page' in res.result) state.page = res.result.page;
-        // A badge save answers whether the badge is on the site: an embed badge never is.
+        // A save answers whether the widget is the badge on every page: an embed badge never is, nor a slider, grid, list or rating.
         if ('global' in res.result) state.global = !!res.result.global;
         history.replaceState({step: state.step}, '', urlFor(state.step));
     }
@@ -674,7 +674,7 @@ function grw_steps(root, cfg) {
         });
     }
 
-    // The widget drawn by the plugin from the options, 250 ms after the last change; cb gets its HTML and the reviews hidden in it;
+    // The widget drawn by the plugin from the options, 250 ms after the last change; cb gets its HTML, the reviews hidden in it and a badge's popup;
     // extra adds fields to the request. A reply to an older request, or for a stage that is gone, is dropped. The stage is busy meanwhile.
     let previewSeq = 0, previewTimer = 0;
     function preview(stage, options, cb, extra) {
@@ -688,7 +688,7 @@ function grw_steps(root, cfg) {
                 if (!stage.isConnected) return stage.classList.remove('grw-busy');
                 if (res.status !== 'success') { stage.classList.remove('grw-busy'); return toast(errorOf(res) || 'Could not load the preview.', 'error'); }
                 // The new picture comes in under the dim and fades up from it on the next frame.
-                cb(res.result.html, res.result.hidden || []);
+                cb(res.result.html, res.result.hidden || [], res.result.popup || '');
                 requestAnimationFrame(() => stage.classList.remove('grw-busy'));
             });
         }, 250);

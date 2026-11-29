@@ -182,7 +182,12 @@ class Google_Dao {
         $rating = empty($place->rating) ? '' : $place->rating;
 
         // Update Google place name and rating
-        $update_params = array('updated' => round(microtime(true) * 1000));
+        $update_params = array();
+
+        // The connect service's cached answer is an earlier fetch from Google: the time of the last one stays.
+        if (empty($place->cached)) {
+            $update_params['updated'] = round(microtime(true) * 1000);
+        }
 
         if (!empty($name)) {
             $update_params['name'] = $name;
@@ -208,7 +213,9 @@ class Google_Dao {
             $update_params['map_url'] = $place->map_url;
         }
 
-        $wpdb->update($wpdb->prefix . Database::BUSINESS_TABLE, $update_params, array('ID' => $db_place_id));
+        if (!empty($update_params)) {
+            $wpdb->update($wpdb->prefix . Database::BUSINESS_TABLE, $update_params, array('ID' => $db_place_id));
+        }
 
         array_push($log, 'up[' . $db_place_id . ',' . $name . ',' . $rating . ',' . $review_count . ']');
 

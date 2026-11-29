@@ -123,6 +123,7 @@ class Feed_Widget extends \WP_Widget {
     }
 
     public function update($new_instance, $old_instance) {
+        $new_instance = wp_parse_args((array) $new_instance, array('title' => '', 'feed_id' => ''));
         $instance = $old_instance;
         $instance['title']   = sanitize_text_field($new_instance['title']);
         $instance['feed_id'] = sanitize_text_field($new_instance['feed_id']);

@@ -1,5 +1,13 @@
 == Changelog ==
 
+= 7.3.2 =
+* New: Design with AI works for every layout, badges included, and can set any option of the widget.
+* New: Card option "Gradient angle".
+* Improved: the Google API key in Debug Information can be read only by our support, so the text is safe to share.
+* Fixed: a widget lost its settings (maximum reviews, shortened names, links, cache) when another theme or layout was picked.
+* Fixed: "Last updated" on the Places page changed when no new reviews were fetched.
+* Fixed: PHP warnings from an empty widget added in Elementor, SiteOrigin or the Legacy Widget block.
+
 = 7.3.1 =
 * New: Design with AI changes only what you ask and can also set the slider's motion, columns and switch between slider and grid.
 * New: "Continuous band" slider design that moves without stopping.

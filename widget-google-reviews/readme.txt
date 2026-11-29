@@ -3,7 +3,7 @@ Contributors: widgetpack
 Tags: google reviews, reviews, review slider, review widget, reviews plugin
 Requires PHP: 7.2
 Tested up to: 7.1
-Stable tag: 7.3.1
+Stable tag: 7.3.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,11 +29,18 @@ Want to see how it works? Watch the short demo below to see how quickly you can 
 * Pagination for List and Grid layouts
 * Trim long reviews with a "read more" link
 * UI options to customize star, text, rating and review colors
-* Design with AI: describe the look or show a screenshot to your AI chat (ChatGPT, Gemini, Claude or DeepSeek) and apply the design it writes
 * Stars as outline stars, filled tiles or filled circles
 * Additional styling with your own CSS
 * Works with dark themes
 * Upload a custom business photo
+
+### Design the widget with AI: ChatGPT, Gemini, Claude or DeepSeek
+
+Tell your AI chat what you want: "match my dark footer", "make the cards look like this screenshot", "turn the slider into a small badge in the corner". The chat writes the design, you paste it into the plugin and see it in the live preview. Not right yet? One more message to the chat changes it, and Undo brings the previous look back.
+
+* For every layout: slider, grid, list, rating and badge
+* Changes colors, the card and header layout, slider motion, columns, badge position and size, and the other widget options
+* Uses the AI chat you already have: no AI key or account in the plugin, and the plugin sends nothing to the AI service
 
 ### Embed Google reviews with Elementor, Gutenberg, WPBakery or a shortcode
 
@@ -144,7 +151,7 @@ Used on the Settings page when a Google API key is set: [ip6.me](https://ip6.me/
 The Support page in the WordPress admin shows a video and follow buttons that your browser loads from YouTube, Facebook and X when you open that page. [YouTube Terms](https://www.youtube.com/t/terms), [Google Privacy Policy](https://policies.google.com/privacy), [Meta Privacy Policy](https://www.facebook.com/privacy/policy/), [X Privacy Policy](https://x.com/en/privacy).
 
 = AI chats (Design with AI) =
-The Design with AI window in the widget editor has buttons that open the AI chat you choose in a new browser tab: ChatGPT, Gemini, Claude or DeepSeek. The plugin does not connect to these services and sends them nothing by itself. Your browser opens the chat's site; for ChatGPT and Claude the address carries a short prompt: a link to the description of the theme format on cdn.reviewsplugin.com, which the chat reads, and whether the widget is a slider or a grid on a light or dark page. In the other chats you paste that description yourself, and you always paste the chat's answer into the plugin yourself. Nothing about your site is sent. OpenAI: [Terms](https://openai.com/policies/terms-of-use/), [Privacy](https://openai.com/policies/privacy-policy/). Google: [Terms](https://policies.google.com/terms), [Privacy](https://policies.google.com/privacy). Anthropic: [Terms](https://anthropic.com/terms), [Privacy](https://www.anthropic.com/legal/privacy). DeepSeek: [Terms](https://cdn.deepseek.com/policies/en-US/deepseek-terms-of-use.html), [Privacy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html).
+The Design with AI window in the widget editor has buttons that open the AI chat you choose in a new browser tab: ChatGPT, Gemini, Claude or DeepSeek. The plugin does not connect to these services and sends them nothing. You copy a prompt with a button and paste it into the chat yourself. The prompt explains how a widget is built and holds your widget's current design: its layout, colors and options. It has no reviews, no names and no site address. You paste the chat's answer into the plugin yourself. OpenAI: [Terms](https://openai.com/policies/terms-of-use/), [Privacy](https://openai.com/policies/privacy-policy/). Google: [Terms](https://policies.google.com/terms), [Privacy](https://policies.google.com/privacy). Anthropic: [Terms](https://anthropic.com/terms), [Privacy](https://www.anthropic.com/legal/privacy). DeepSeek: [Terms](https://cdn.deepseek.com/policies/en-US/deepseek-terms-of-use.html), [Privacy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html).
 
 = RichPlugins CDN =
 Only when Debug mode is switched on in the Settings: the plugin's scripts and design files are loaded from cdn.reviewsplugin.com instead of the plugin's folder. Nothing about your site is sent. [Terms of Service](https://richplugins.com/terms), [Privacy Policy](https://richplugins.com/privacy-policy).
@@ -154,6 +161,14 @@ Only when Debug mode is switched on in the Settings: the plugin's scripts and de
 * Under discussion.
 
 == Changelog ==
+
+= 7.3.2 =
+* New: Design with AI works for every layout, badges included, and can set any option of the widget.
+* New: Card option "Gradient angle".
+* Improved: the Google API key in Debug Information can be read only by our support, so the text is safe to share.
+* Fixed: a widget lost its settings (maximum reviews, shortened names, links, cache) when another theme or layout was picked.
+* Fixed: "Last updated" on the Places page changed when no new reviews were fetched.
+* Fixed: PHP warnings from an empty widget added in Elementor, SiteOrigin or the Legacy Widget block.
 
 = 7.3.1 =
 * New: Design with AI changes only what you ask and can also set the slider's motion, columns and switch between slider and grid.

@@ -12,7 +12,7 @@ const GRW_MODEL = (function () {
         'badge_logo_hide', 'badge_based_hide', 'badge_onestar', 'badge_compact', 'badge_order', 'badge_dot', 'badge_author_hide', 'badge_toprated', 'badge_icon'];
 
     // The card controls' values of the Classic card: what a control shows for a variable the widget does not set.
-    const LIGHT = {bg: 'color', bg1: '#f4f4f4', bg2: '#ffffff', border: false, borderColor: '#dddddd', shadow: 'none', radius: 8, band: '#f1f1f1',
+    const LIGHT = {bg: 'color', bg1: '#f4f4f4', bg2: '#ffffff', angle: 135, border: false, borderColor: '#dddddd', shadow: 'none', radius: 8, band: '#f1f1f1',
         divider: '#e2e2e2', stars: '#fb8e28', starSize: 20, name: '#154fc1', text: '#222222', date: '#555555', photo: 44, gray: false, lines: '5'};
     // "Dark background" on a light card: a solid dark fill that holds on any site, light lines and words; the bar's plate darkens with it.
     const DARK = {bg: 'color', bg1: '#383e45', borderColor: '#4c535b', band: '#41474e', divider: '#4c535b', name: '#eeeeee', text: '#ececec', date: '#bbbbbb'};
@@ -25,9 +25,11 @@ const GRW_MODEL = (function () {
     }, {});
     const text = vars => Object.keys(vars).map(n => n + ':' + vars[n] + ';').join('');
 
+    const gradient = v => { const g = /^linear-gradient\((\d{1,3})deg, (#[0-9a-f]{6}), (#[0-9a-f]{6})\)$/i.exec(v); return g && +g[1] <= 360 ? g : null; };
+
     // The card variables of the controls' values, the ones a theme in themes.json holds.
     function cardVars(s, shadows) {
-        const bg = s.bg === 'none' ? 'transparent' : s.bg === 'gradient' ? 'linear-gradient(135deg, ' + s.bg1 + ', ' + s.bg2 + ')' : s.bg1;
+        const bg = s.bg === 'none' ? 'transparent' : s.bg === 'gradient' ? 'linear-gradient(' + s.angle + 'deg, ' + s.bg1 + ', ' + s.bg2 + ')' : s.bg1;
         return {
             // An unfilled tail would show the bubble's border line across its base.
             '--card-bg': bg, '--card-tail': s.bg === 'none' && s.border ? s.borderColor : bg, '--card-br': s.border ? '1px solid' : 'none',
@@ -41,8 +43,8 @@ const GRW_MODEL = (function () {
 
     // The controls' values back from the variables v, over the values s.
     function cardRead(v, s, shadows) {
-        const px = k => parseInt(v[k], 10), g = /^linear-gradient\(135deg, (#[0-9a-f]{6}), (#[0-9a-f]{6})\)$/i.exec(v['--card-bg'] || '');
-        if (g) Object.assign(s, {bg: 'gradient', bg1: g[1], bg2: g[2]});
+        const px = k => parseInt(v[k], 10), g = gradient(v['--card-bg'] || '');
+        if (g) Object.assign(s, {bg: 'gradient', angle: +g[1], bg1: g[2], bg2: g[3]});
         else if (v['--card-bg']) Object.assign(s, v['--card-bg'] === 'transparent' ? {bg: 'none'} : {bg: 'color', bg1: v['--card-bg']});
         if (v['--card-br']) s.border = v['--card-br'] === '1px solid';
         if (v['--card-shadow']) s.shadow = Object.keys(shadows).find(k => shadows[k] === v['--card-shadow']) || s.shadow;
@@ -284,27 +286,78 @@ const GRW_MODEL = (function () {
     const one = (...xs) => [v => xs.includes(v), xs.map(x => JSON.stringify(x)).join(' or ')];
     const int = (min, max, words) => [v => /^\d+$/.test(v) && +v >= min && +v <= max, words || 'a whole number from ' + min + ' to ' + max];
     const BOOL = one(true, false);
-    const CODE_OPTS = {
-        slider_head_pos: one('1', '2', '3'), header_hide_social: BOOL, disable_biz_link: BOOL,
-        pagination: int(0, 100, 'a whole number from 1 to 100, or 0 for all'), text_size: int(0, 5000), more_popup: BOOL,
-        short_last_name: BOOL, anonym_avatar: BOOL, min_letter: BOOL,
-        slider_autoplay: one(false, true, 'continuous'), slider_speed: int(1, 10), slider_mousestop: BOOL, slider_loop: BOOL,
-        slider_hide_prevnext: BOOL, slider_hide_dots: BOOL,
-        slider_breakpoints: [v => /^\d{3,4}:([1-9]|1[0-2])(,\d{3,4}:([1-9]|1[0-2]))*$/.test(v), 'width:columns pairs, such as "1200:3,768:2,480:1"'],
-        view_mode: one('slider', 'grid'), dark_theme: BOOL, star_icon: one('star', 'tile', 'round'),
-        reviewer_avatar_size: one('56', '128', '256'), cache: one('1', '3', '6', '12', '24', '48', '168', ''), reviews_limit: int(0, 10000),
-        lazy_load_img: BOOL, nofollow_link: BOOL, open_link: BOOL, aria_label: BOOL, media: BOOL, reply: BOOL, google_def_rev_link: BOOL
-    };
+    const LAYOUTS = ['slider', 'grid', 'list', 'rating', 'badge'], CARDS = ['slider', 'grid'], ALL = LAYOUTS.join(' ');
+
+    // The options a code may set, in the prompt's groups: a group's name and layouts, then each option's test, its line in the prompt and its own layouts where they differ.
+    const CODE_GROUPS = [
+        ['Look', 'slider grid list rating', {
+            view_mode: [one(...LAYOUTS), '"slider" shows review cards in one row that moves, "grid" in rows that stand still, "list" the reviews one under another without cards, "rating" the rating header alone, "badge" a small plate with the rating. Send it only in the code that switches the layout the first message names, and leave it out of the codes after it: left out, the layout stays as it is. When you switch between a badge and another layout, leave out the old layout\'s options (the options of every layout stay unless the code names them); between a slider, a grid, a list and a rating they may stay. Write the layout strings for the new layout: a grid\'s header is a wide row, so rewrite a header made as a narrow column (slider_head_pos "2") as a wide row; a badge\'s rating_layout is the badge itself (BADGES below)', ALL],
+            slider_head_pos: [one('1', '2', '3'), '"1" the header above the cards, "2" beside the cards as a narrow column (a grid draws it above), "3" below the cards', 'slider grid'],
+            header_hide_social: [BOOL, 'true removes the whole rating header'],
+            star_icon: [one('star', 'tile', 'round'), '"tile" draws every star white in a square of the star colour, "round" in a circle, "star" an outline star. Leave it out for plain stars'],
+            dark_theme: [BOOL, 'true when the page behind the widget is dark, false when it is light. Leave it out when you do not know: the plugin keeps what the owner has set. On a dark page give the header light colours, the card a dark fill or none, and a band a dark colour too']
+        }],
+        ['Slider', 'slider', {
+            slider_autoplay: [one(false, true, 'continuous'), 'false stands still, true turns a whole row of cards at a time (as many as stand in the row; one card at a time cannot be set, a row of one card does it on a narrow widget), "continuous" moves all the time as one band'],
+            slider_speed: [int(1, 10), '1 to 10, the seconds a row stays with true; with "continuous" the seconds the band takes to pass one card'],
+            slider_mousestop: [BOOL, 'false keeps it moving under the mouse'],
+            slider_loop: [BOOL, 'true puts the first card after the last one, with no scroll back (the "continuous" band always loops)'],
+            slider_hide_dots: [BOOL, 'true hides the slider\'s dots'],
+            slider_hide_prevnext: [BOOL, 'true hides the slider\'s arrows']
+        }],
+        ['Columns', 'slider grid', {
+            slider_breakpoints: [[v => /^\d{3,4}:([1-9]|1[0-2])(,\d{3,4}:([1-9]|1[0-2]))*$/.test(v), 'width:columns pairs, such as "1200:3,768:2,480:1"'], 'how many cards stand in a row by the widget\'s width, "width:columns" pairs, such as "1200:3,768:2,480:1": a widget narrower than 1200px shows 3 cards, narrower than 768px 2, narrower than 480px 1. Widths are 100 to 4000, columns 1 to 12. Leave it out for as many cards as the width holds']
+        }],
+        ['Reviews', 'slider grid list rating', {
+            rating_popup: [BOOL, 'true makes the rating a button that opens its reviews in a popup, and only then do the other options of this group work on a rating', 'rating'],
+            pagination: [int(0, 100, 'a whole number from 1 to 100, or 0 for all'), 'the reviews shown before "More reviews": 1 to 100, or 0 for all', 'grid list'],
+            text_size: [int(0, 5000), 'the characters before "read more", 1 to 5000; 0 or left out: a long text folds after a few lines (on a card, its --card-text-lines) and "read more" opens the rest'],
+            more_popup: [BOOL, 'true makes "read more" open a popup with all reviews, scrolled to that one, instead of opening the text in the card', 'slider grid'],
+            short_last_name: [BOOL, 'true shows "Anna S." instead of the whole last name, on a badge in its popup', ALL],
+            anonym_avatar: [BOOL, 'true draws the first letter of the name on a coloured circle instead of the reviewer\'s photo, on a badge in its popup', ALL],
+            min_letter: [BOOL, 'true hides the reviews that have stars but no text', ALL],
+            reviews_limit: [int(0, 10000), 'the most reviews to load, 1 to 10000; 0 or left out: all', ALL],
+            media: [BOOL, 'false hides the photos people added to their reviews'],
+            reply: [BOOL, 'false hides the owner\'s responses'],
+            reviewer_avatar_size: [one('56', '128', '256'), 'the photo file loaded, which does not change the size drawn (on a card that is --card-img-size): "56", "128" (sharp on Retina screens) or "256"']
+        }],
+        ['Links and loading', ALL, {
+            disable_biz_link: [BOOL, 'true: the business name in the header or the badge is not a link to Google'],
+            open_link: [BOOL, 'false opens the links in the same tab'],
+            nofollow_link: [BOOL, 'false drops rel="nofollow" from the links'],
+            google_def_rev_link: [BOOL, 'true uses Google\'s standard reviews link, for a place whose direct link does not open'],
+            lazy_load_img: [BOOL, 'false loads every image at once'],
+            aria_label: [BOOL, 'true adds spoken labels for screen readers to the stars and links'],
+            cache: [one('1', '3', '6', '12', '24', '48', '168', ''), 'the hours the widget keeps its reviews ready before it reads them again from the site\'s database, which does not make Google send new reviews sooner. "" reads them on every page view and slows the page: send it only when the owner insists. Otherwise "1", "3", "6", "12", "24", "48" or "168"']
+        }],
+        ['Badge', 'badge', {
+            badge_pos: [one('right', 'left', 'top-right', 'top-left', 'top', 'bottom', 'embed'), 'where it stands. A badge takes a corner of the screen or "embed", a bar the "top" or "bottom" edge of the screen or "embed": "right" is the bottom right corner, "left" the bottom left, then "top-right" and "top-left"; "embed" stands in the page, where its shortcode or block is'],
+            badge_bar: [BOOL, 'true makes it a bar that runs across the edge instead of a badge, with its rating_layout in the bar form (BADGES below)'],
+            badge_tone: [one('light', 'dark', 'glass', 'glass-dark'), 'its colours (a badge has no dark_theme: on a dark page give it "dark" or "glass-dark"): "light", "dark", "glass" (a light see-through plate that blurs the page behind it) or "glass-dark"'],
+            badge_size: [[v => /^\d+(\.[05])?$/.test(v) && +v >= 11 && +v <= 20, 'a number from 11 to 20, in steps of 0.5'], 'the text size in px, 11 to 20, in steps of 0.5; every part of the badge grows with it. Left out: 13'],
+            badge_width: [[v => v === 'auto' || /^\d+$/.test(v) && +v >= 80 && +v <= 480, '"auto" or a whole number from 80 to 480'], '"auto" fits it to its first line; a number from 80 to 480 is the width in px, of the plate on a badge and of the phrase column on a bar. Left out: about 320px'],
+            badge_interval: [int(3, 15), 'the seconds each phrase of the second line stays, 3 to 15. Left out: 6'],
+            badge_close: [BOOL, 'true adds a close button that hides it for the rest of the visit'],
+            hide_float_badge: [BOOL, 'true hides it on screens narrower than 768px, unless it is "embed"'],
+            badge_click: [one('sidebar', 'disable'), '"sidebar" opens the reviews in a popup when it is clicked, "disable" makes it not clickable']
+        }]
+    ];
+    // Without a prototype: a code may name any key, "constructor" among them.
+    const CODE_OPTS = Object.create(null);
+    CODE_GROUPS.forEach(([, layouts, opts]) => Object.keys(opts).forEach(k => {
+        const [[test, words], help, own] = opts[k];
+        CODE_OPTS[k] = {test, words, help, layouts: (own || layouts).split(' ')};
+    }));
     const stored = v => typeof v === 'boolean' ? v : String(v).trim();
     // Core's default of a switch may be empty (min_letter): off and empty are the same choice.
     const same = (v, d) => stored(v) === stored(d == null ? '' : d) || v === false && (d === '' || d == null);
-    // A stored value as Plugin_Theme::options takes it on save.
-    const read = (k, v, d) => v !== '' ? v : k === 'cache' ? '' : k === 'pagination' ? '0' : d;
+    // A stored value as a code writes it: empty as Plugin_Theme::options takes it on save, older breakpoints without the "px" and spaces the editor reads past.
+    const read = (k, v, d) => v === '' ? (k === 'cache' ? '' : k === 'pagination' ? '0' : d) : k === 'slider_breakpoints' ? String(v).replace(/px|\s/gi, '') : v;
     const hex = v => /^#[0-9a-f]{6}$/i.test(v);
     const px = (min, max) => v => /^\d+px$/.test(v) && parseInt(v, 10) >= min && parseInt(v, 10) <= max;
     // The card variables as the card controls can show them (Themes::valid on the server drops any other value), each with the words for the chat.
     const CODE_VARS = {
-        '--card-bg': [v => hex(v) || v === 'transparent' || /^linear-gradient\(135deg, #[0-9a-f]{6}, #[0-9a-f]{6}\)$/i.test(v), '#rrggbb, transparent or linear-gradient(135deg, #rrggbb, #rrggbb)'],
+        '--card-bg': [v => hex(v) || v === 'transparent' || !!gradient(v), '#rrggbb, transparent or linear-gradient(<0 to 360>deg, #rrggbb, #rrggbb)'],
         '--card-br': [v => v === '1px solid' || v === 'none', '1px solid or none'],
         '--card-radius': [px(0, 24), '0px to 24px'],
         '--card-star-size': [px(12, 28), '12px to 28px'],
@@ -321,8 +374,31 @@ const GRW_MODEL = (function () {
         return !depth && /^[\w\s#%.,()/*+-]+$/.test(v) && !/url\(|expression\(|\/\*|,$/i.test(v);
     };
 
-    // The theme {opts, vars} in a chat's answer, or {errors} in words the chat can act on; null when the text holds no theme code.
-    function readTheme(answer, shadows) {
+    // The layouts a key of a code belongs to, or null for a key that is no option: a badge's content is its rating layout.
+    const layoutsOf = k => k === 'card_layout' ? CARDS : k === 'rating_layout' ? LAYOUTS : CODE_OPTS[k] ? CODE_OPTS[k].layouts : null;
+
+    // A bar spans an edge; a badge at "top" or "bottom" would lie across the screen as an unseen strip that takes the clicks.
+    const posFits = (pos, bar) => !!bar || pos !== 'top' && pos !== 'bottom';
+
+    // A bar gives its phrase a width along the rating's row (badge.css); in a column that width would be the bar's height.
+    const barForm = layout => {
+        let ok = true;
+        const walk = n => (n.items || []).forEach(c => { if (c.el === 'phrase' && !c.hidden && n.dir !== 'row') ok = false; walk(c); });
+        rpi.Card.parse(layout, 'rating').sections.forEach(walk);
+        return ok;
+    };
+
+    // Whether the widget's current code shows option k (left out when it is the default): what codeOf hands out, and all a code can replace.
+    const inCode = (options, k, d) => {
+        const v = stored(read(k, options[k], d));
+        return !KEPT.includes(k) && CODE_OPTS[k].layouts.includes(options.view_mode) && CODE_OPTS[k].test(v) && (k !== 'badge_pos' || posFits(v, options.badge_bar));
+    };
+
+    // The options every badge holds, at Core's defaults: its pick and its opening put them under it, and its editor reads them as they are.
+    const badgeBase = defaults => ({badge_pos: defaults.badge_pos, badge_tone: defaults.badge_tone, badge_click: defaults.badge_click});
+
+    // The theme {opts, vars} in a chat's answer, {errors} in words the chat can act on, or null for a text without a code; a code is for the layout its view_mode names, else for mode.
+    function readTheme(answer, shadows, mode) {
         const s = String(answer), starts = [...s.matchAll(/\{\s*"(opts|vars)"/g)].map(m => m.index);
         let code = null;
         // The last code in the text is the chat's latest; an answer pasted whole has braces in the words after the code too.
@@ -333,17 +409,26 @@ const GRW_MODEL = (function () {
         }
         if (!code || typeof code.opts !== 'object' || !code.opts) return null;
         const errors = [], opts = {}, vars = {};
-        Object.keys(code.opts).forEach(k => { if (k !== 'card_layout' && k !== 'rating_layout' && !Object.keys(CODE_OPTS).includes(k)) errors.push(k + ' is not an option of the theme code.'); });
+        const layout = LAYOUTS.includes(stored(code.opts.view_mode)) ? stored(code.opts.view_mode) : mode;
+        // A badge and the other layouts share the options the table gives to every layout; among the others an option of another layout waits for it, as the editor keeps it.
+        const here = k => k === 'card_layout' ? CARDS.includes(layout) : layoutsOf(k).some(l => (l === 'badge') === (layout === 'badge'));
+        Object.keys(code.opts).forEach(k => {
+            if (!layoutsOf(k)) errors.push(k + ' is not an option of the theme code.');
+            else if (!here(k)) errors.push(k + ' is not an option of a ' + layout + ', only of: ' + layoutsOf(k).join(', ') + '. Leave it out.');
+        });
         [['card_layout', 'card'], ['rating_layout', 'rating']].forEach(([key, kind]) => {
+            if (!here(key)) return;
             if (typeof code.opts[key] !== 'string' || !code.opts[key].trim()) return errors.push(key + ' is missing.');
             try { opts[key] = rpi.Card.serialize(rpi.Card.parse(code.opts[key], kind, true)); } catch (e) { errors.push(key + ': ' + e.message + '.'); }
         });
         Object.keys(CODE_OPTS).forEach(k => {
-            if (code.opts[k] === undefined) return;
+            if (code.opts[k] === undefined || !here(k)) return;
             const v = stored(code.opts[k]);
-            if (!CODE_OPTS[k][0](v)) errors.push(k + ': use ' + CODE_OPTS[k][1] + '.');
+            if (!CODE_OPTS[k].test(v)) errors.push(k + ': use ' + CODE_OPTS[k].words + '.');
             else opts[k] = v;
         });
+        if (opts.badge_pos && !posFits(opts.badge_pos, opts.badge_bar)) errors.push('badge_pos "' + opts.badge_pos + '" is a bar\'s place: send badge_bar true with it, or use a corner.');
+        if (opts.badge_bar === true && opts.rating_layout && !barForm(opts.rating_layout)) errors.push('rating_layout: on a bar (badge_bar true) the phrase stands on the rating\'s line, as in "(stars{logo}+count{dot})+phrase"; a phrase under the rating is a badge\'s form.');
         const given = code.vars && typeof code.vars === 'object' ? code.vars : {};
         Object.keys(given).forEach(n => {
             let v = String(given[n]).replace(/\s*,\s*/g, ', ').trim();
@@ -358,25 +443,32 @@ const GRW_MODEL = (function () {
         return errors.length ? {errors} : {opts, vars};
     }
 
-    // An option the code leaves out is absent, its default; pagination is written, since a save without it keeps the stored one.
-    // view_mode and dark_theme say what the widget is and what the site is: they stay unless the code names them.
+    // What a picked design, and a code for the other family (a badge, or not), keep of the widget: its values of keys.
+    const carried = (o, keys) => keys.reduce((kept, k) => { if (o && o[k] !== undefined) kept[k] = o[k]; return kept; }, {});
+
+    // A code replaces the options of its layout that the current code shows; a badge's base and pagination (a save without it keeps the stored one) lie under as defaults, KEPT stay unless named.
     const KEPT = ['view_mode', 'dark_theme'];
-    function applyCode(options, theme, shadows, defaults) {
-        const o = Object.assign({}, options);
+    // The options a badge shares with other layouts: a code for the other family keeps them beside the settings.
+    const SHARED = Object.keys(CODE_OPTS).filter(k => !KEPT.includes(k) && CODE_OPTS[k].layouts.includes('badge') && CODE_OPTS[k].layouts.length > 1);
+    function applyCode(options, theme, shadows, defaults, settings) {
+        const mode = theme.opts.view_mode || options.view_mode, badge = mode === 'badge', own = badge === (options.view_mode === 'badge');
+        const o = own ? Object.assign({}, options) : carried(options, settings.concat(SHARED));
         delete o.theme;
-        Object.keys(CODE_OPTS).forEach(k => { if (!KEPT.includes(k)) delete o[k]; });
-        o.pagination = defaults.pagination;
+        delete o.card_layout;
+        if (own) Object.keys(CODE_OPTS).forEach(k => { if (inCode(options, k, defaults[k]) && CODE_OPTS[k].layouts.includes(mode)) delete o[k]; });
+        const under = Object.assign(badge ? badgeBase(defaults) : {}, CODE_OPTS.pagination.layouts.includes(mode) ? {pagination: defaults.pagination} : {});
         const sv = text(theme.vars);
-        return Object.assign(o, theme.opts, {style_vars: withCard(sv, skinOf(sv, shadows), shadows)});
+        return Object.assign(under, o, theme.opts, {style_vars: CARDS.includes(mode) ? withCard(sv, skinOf(sv, shadows), shadows) : sv});
     }
 
     // The prompt names the layout and the page in words; in the code a chat would keep them and undo a switch made in the plugin since.
     function codeOf(options, shadows, defaults) {
-        const opts = {card_layout: options.card_layout || '', rating_layout: options.rating_layout || ''};
+        const mode = options.view_mode, opts = {};
+        if (CARDS.includes(mode)) opts.card_layout = options.card_layout || '';
+        opts.rating_layout = options.rating_layout || '';
         Object.keys(CODE_OPTS).forEach(k => {
-            if (options[k] == null || KEPT.includes(k)) return;
             const v = read(k, options[k], defaults[k]);
-            if (!same(v, defaults[k]) && CODE_OPTS[k][0](stored(v))) opts[k] = stored(v);
+            if (inCode(options, k, defaults[k]) && !same(v, defaults[k])) opts[k] = stored(v);
         });
         const vars = pairs(options.style_vars);
         delete vars['--card-tail'];
@@ -385,6 +477,15 @@ const GRW_MODEL = (function () {
         return {opts, vars};
     }
 
+    // The options part of the prompt; a default is Core's as a code writes it, and a kept option has none.
+    function codeOptions(defaults) {
+        const shown = k => KEPT.includes(k) ? '' : CODE_OPTS[k].test(false) ? String(!!defaults[k]) : defaults[k] === '' || defaults[k] == null ? '' : JSON.stringify(stored(defaults[k]));
+        return CODE_GROUPS.map(([group, layouts, opts]) => group + ' (' + layouts.split(' ').join(', ') + '):\n' + Object.keys(opts).map(k => {
+            const o = CODE_OPTS[k], d = shown(k);
+            return '- ' + k + (o.layouts.join(' ') === layouts ? '' : ' (' + o.layouts.join(', ') + ')') + ': ' + o.help + (d ? ' (' + d + ')' : '') + '.';
+        }).join('\n')).join('\n');
+    }
+
     return {LEGACY_KEYS, LIGHT, CARD_VARS, pairs, text, cardVars, cardRead, skinOf, withCard, dark, applyTheme, hasTheme, defaultTheme,
-        headerLayout, badgeLayout, wideHeader, standardSkin, convert, isLegacy, attr, has, drop, lead, after, readTheme, applyCode, codeOf};
+        headerLayout, badgeLayout, wideHeader, standardSkin, convert, isLegacy, attr, has, drop, lead, after, carried, posFits, badgeBase, readTheme, applyCode, codeOf, codeOptions};
 })();

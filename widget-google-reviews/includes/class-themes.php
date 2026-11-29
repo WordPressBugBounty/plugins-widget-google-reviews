@@ -68,7 +68,7 @@ class Themes {
                             '--card-star-color', '--card-star-size', '--name-color', '--card-color', '--time-color', '--card-img-size', '--img-filter', '--card-text-lines');
 
     // The theme format the AI prompt carries: a CDN file, which the build bakes into the plugin.
-    const FORMAT = 'txt/grw-theme-2.txt';
+    const FORMAT = 'txt/grw-theme-3.txt';
 
     // What the admin pages draw and edit widgets with.
     public static function client() {
@@ -156,7 +156,7 @@ class Themes {
         };
         switch ($name) {
             case '--card-bg':
-            case '--card-tail':      return (bool) preg_match('/^([#0-9a-z]+|linear-gradient\(135deg, #[0-9a-f]{6}, #[0-9a-f]{6}\))$/i', $v);
+            case '--card-tail':      return preg_match('/^([#0-9a-z]+|linear-gradient\((\d{1,3})deg, #[0-9a-f]{6}, #[0-9a-f]{6}\))$/i', $v, $m) && (!isset($m[2]) || $m[2] <= 360);
             case '--card-br':        return $v === '1px solid' || $v === 'none';
             case '--card-shadow':    return in_array($v, self::SHADOWS, true);
             case '--card-radius':    return $px(0, 24);

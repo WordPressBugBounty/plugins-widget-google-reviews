@@ -15,7 +15,8 @@ class Plugin_Theme extends Plugin_Step_Page {
                        'slider_head_pos', 'slider_autoplay', 'slider_loop', 'slider_speed', 'slider_mousestop', 'slider_hide_prevnext', 'slider_hide_dots', 'rating_popup', 'more_popup',
                        'disable_biz_link', 'text_size', 'min_letter', 'slider_breakpoints', 'css_vars', 'reviewer_avatar_size', 'cache', 'reviews_limit',
                        'lazy_load_img', 'nofollow_link', 'open_link', 'aria_label', 'media', 'reply', 'google_def_rev_link', 'hidden', 'theme');
-    // The KEYS a widget keeps when it changes its design family: what its reviews, links and names do, not how a design looks.
+    // The KEYS a widget keeps when it changes its design: what its reviews, links and names do, not how a design looks. The page
+    // carries them through a pick (admin-themes.js) and posts them with either save.
     const SETTINGS = array('cache', 'reviews_limit', 'min_letter', 'lazy_load_img', 'nofollow_link', 'open_link', 'aria_label', 'media', 'reply',
                            'google_def_rev_link', 'disable_biz_link', 'short_last_name', 'hidden');
 
@@ -53,19 +54,13 @@ class Plugin_Theme extends Plugin_Step_Page {
         $this->render_page('grw-themes', 'grw-themes-page', $this->page_vars($feed, array(
             'global' => $feed && (int) get_option(Plugin_Badge::GLOBAL_OPTION) === (int) $feed->ID,
             'cards'  => Themes::client(),
+            'settings' => self::SETTINGS,
         )), 'Choose a design');
     }
 
-    // Unlike a badge's, these options default to true, so a false one is kept. A badge preview carries its own keys too.
+    // A badge preview carries its own keys too.
     private static function options($raw) {
-        $options = array();
-        foreach (array_merge(self::KEYS, Core::badge_option_keys()) as $key) {
-            if (!isset($raw[$key])) continue;
-            // An empty value stands for the default; for cache it is the choice "no cache".
-            if ($raw[$key] === '' && $key !== 'cache') continue;
-            if (is_bool($raw[$key])) $options[$key] = $raw[$key];
-            else $options[$key] = $key === 'css_vars' ? sanitize_textarea_field((string) $raw[$key]) : sanitize_text_field((string) $raw[$key]);
-        }
+        $options = self::values($raw, array_merge(self::KEYS, Core::badge_option_keys()));
         // Not in KEYS: an empty paging means all reviews, and a widget the page sends without one keeps its own.
         if (isset($raw['pagination']) && is_scalar($raw['pagination'])) $options['pagination'] = sanitize_text_field((string) $raw['pagination']);
         if (!isset($options['view_mode']) || !in_array($options['view_mode'], self::MODES, true)) $options['view_mode'] = 'slider';
@@ -106,12 +101,13 @@ class Plugin_Theme extends Plugin_Step_Page {
     public function preview() {
         $this->guard();
         $raw = isset($_POST['options']) ? json_decode(wp_unslash($_POST['options']), true) : null;
-        $html = $this->renders(array(self::options(is_array($raw) ? $raw : array())), false, $sample, $hidden);
-        wp_send_json(array('status' => 'success', 'result' => array('html' => $html[0], 'sample' => $sample, 'hidden' => $hidden)));
+        $html = $this->renders(array(self::options(is_array($raw) ? $raw : array())), false, $sample, $hidden, $popup);
+        wp_send_json(array('status' => 'success', 'result' => array('html' => $html[0], 'sample' => $sample, 'hidden' => $hidden, 'popup' => $popup)));
     }
 
     // The editor asks for admin mode: the hidden reviews stay, dimmed and with their id, so the page can hide and show them; $hidden lists them.
-    private function renders($sets, $gallery, &$sample, &$hidden = null) {
+    // $popup: the reviews popup of a badge in the editor, which the site fetches on the first click.
+    private function renders($sets, $gallery, &$sample, &$hidden = null, &$popup = null) {
         $pids = $this->pids();
         $post_id = isset($_POST['post_id']) ? (int) $_POST['post_id'] : 0;
         $sample = empty($pids);
@@ -153,6 +149,11 @@ class Plugin_Theme extends Plugin_Step_Page {
                 }
             }
             $html[] = $view->render('grwt-' . $i, $bizs, $reviews, $options, $admin);
+            if (!$gallery && !$sample && $view->badge_popup($reviews, $options)) {
+                ob_start();
+                $view->render_popup($reviews, $options);
+                $popup = ob_get_clean();
+            }
         }
         $hidden = array_values($hidden);
         return $html;
@@ -220,6 +221,7 @@ class Plugin_Theme extends Plugin_Step_Page {
             'shortcode' => '[grw id=' . $post_id . ']',
             'title'     => get_post_field('post_title', $post_id, 'raw'),
             'page'      => self::page_of($post_id),
+            'global'    => false,
         )));
     }
 

@@ -7,7 +7,8 @@ function grw_badge_kit(W, data, cfg) {
     const TOP_RATED_NOTE = 'Top rated appears from a 4.5 rating and 10 reviews';
     const PRESETS = cfg.themes.filter(t => t.opts.view_mode === 'badge');
     const STICKER = t => /^badge:sticker-/.test(t.id);
-    const isSticker = () => PRESETS.some(p => p.name === state.presetName && STICKER(p));
+    const named = () => PRESETS.find(p => p.name === state.presetName) || null;
+    const isSticker = () => { const p = named(); return !!p && STICKER(p); };
     // A sticker edited away from its design and reloaded is a badge again in the texts, as it is in the gallery filter.
     const noun = () => isSticker() ? 'sticker' : 'badge';
     const KIND = 'rating';
@@ -71,7 +72,7 @@ function grw_badge_kit(W, data, cfg) {
             const starColor = () => color.value.toLowerCase() === W.STAR ? '' : color.value;
             // The design copied into a widget, with the tile's tone and star colour.
             const options = () => {
-                const o = Object.assign({}, DEFAULTS, M.applyTheme({}, preset), {theme: preset.id, badge_tone: toneOf()});
+                const o = Object.assign({}, DEFAULTS, M.applyTheme(cfg.settings(), preset), {theme: preset.id, badge_tone: toneOf()});
                 if (starColor()) W.setStyleVar('--badge-star-color', starColor(), o);
                 if (shared && shared.anonym) o.anonym_avatar = true;
                 return o;
@@ -118,9 +119,6 @@ function grw_badge_kit(W, data, cfg) {
             });
             btn.onclick = () => {
                 if (!chosen()) {
-                    // A badge picked for a widget saved as a slider, grid, list or rating is not on the site: its switch is on the Publish step.
-                    const saved = W.savedOptions();
-                    if (saved && /^(slider|grid|list|rating)$/.test(saved.view_mode || '')) state.global = false;
                     state.options = options();
                     state.preset = Object.assign({}, state.options);
                     state.presetName = preset.name;
@@ -148,9 +146,8 @@ function grw_badge_kit(W, data, cfg) {
         stage.classList.toggle('grw-badge-stage-float', !embed);
         stage.classList.toggle('grw-badge-stage-edge', embed && !!state.options.badge_bar);
         stage.classList.toggle('grw-badge-stage-glass', /^glass/.test(state.options.badge_tone || ''));
-        W.preview(stage, state.options, html => {
+        W.preview(stage, state.options, (html, hidden, popup) => {
             // The lightbox moves the popup out of the root on the first open, so it is captured once here.
-            const popup = (state.options.anonym_avatar ? data().popup_anonym : data().popup) || '';
             let popupEl = null;
             const root = show(stage, html, !embed, popup ? () => grw_popup_open(root, popupEl) : null);
             if (!root) return;
@@ -183,7 +180,7 @@ function grw_badge_kit(W, data, cfg) {
         const flags = bar => flagsOf(layout(), bar);
         // The design the widget was made from. A toggle that cannot know where the design had an element puts it back there,
         // when the rest of the layout is still the design's; a pill made a bar and back is the design again on the same terms.
-        const theme = PRESETS.find(p => p.name === state.presetName) || null;
+        const theme = named();
         const bare = (s, el) => M.drop(s, KIND, el).replace(/;logo$/, '');
         const restore = (cur, el) => theme && (M.has(theme.opts.rating_layout, KIND, el) || el === 'logo' && /;logo$/.test(theme.opts.rating_layout))
             && bare(theme.opts.rating_layout, el) === bare(cur, el) ? theme.opts.rating_layout : null;
@@ -372,23 +369,27 @@ function grw_badge_kit(W, data, cfg) {
     function pick(preset, keep) {
         const kept = {};
         Object.keys(keep || {}).forEach(k => { if (keep[k] !== undefined) kept[k] = keep[k]; });
-        state.options = Object.assign({}, DEFAULTS, M.applyTheme({}, preset), {theme: preset.id}, kept);
+        state.options = Object.assign({}, DEFAULTS, M.applyTheme(cfg.settings(), preset), {theme: preset.id}, kept);
         state.preset = Object.assign({}, state.options);
         state.presetName = preset.name;
     }
 
+    // The design the widget still carries, if any: its layout, its form options and its own variables; the star colour is the page's.
+    function fit() {
+        const fits = PRESETS.filter(p => M.hasTheme(state.options, p, ['--badge-star-color']));
+        fits.sort((x, y) => Object.keys(y.opts).length + Object.keys(y.vars).length - Object.keys(x.opts).length - Object.keys(x.vars).length);
+        state.presetName = fits.length ? fits[0].name : null;
+    }
+
     function init() {
         state.global = state.feedId ? !!W.V.global : false;
-        if (state.options) {
-            // The design the widget still carries, if any: its layout, its form options and its own variables; the star colour is the page's.
-            const fit = PRESETS.filter(p => M.hasTheme(state.options, p, ['--badge-star-color']));
-            fit.sort((x, y) => Object.keys(y.opts).length + Object.keys(y.vars).length - Object.keys(x.opts).length - Object.keys(x.vars).length);
-            state.presetName = fit.length ? fit[0].name : null;
-        }
+        if (state.options) fit();
     }
 
     return {
         init,
+        fit,
+        named,
         pick,
         presets: renderPresets,
         sticker: isSticker,
