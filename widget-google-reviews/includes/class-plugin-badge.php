@@ -93,7 +93,7 @@ class Plugin_Badge extends Plugin_Step_Page {
     }
 
     private static function keys() {
-        return array_merge(Core::badge_option_keys(), array('rating_layout', 'style_vars', 'anonym_avatar', 'theme'));
+        return array_merge(Core::badge_option_keys(), array('rating_layout', 'style_vars', 'star_icon', 'anonym_avatar', 'theme'));
     }
 
     // What the badge tiles and the badge editor need beside the plugin's renders: the businesses for the "Top rated" gate.

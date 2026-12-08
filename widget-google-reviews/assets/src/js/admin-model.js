@@ -294,7 +294,7 @@ const GRW_MODEL = (function () {
             view_mode: [one(...LAYOUTS), '"slider" shows review cards in one row that moves, "grid" in rows that stand still, "list" the reviews one under another without cards, "rating" the rating header alone, "badge" a small plate with the rating. Send it only in the code that switches the layout the first message names, and leave it out of the codes after it: left out, the layout stays as it is. When you switch between a badge and another layout, leave out the old layout\'s options (the options of every layout stay unless the code names them); between a slider, a grid, a list and a rating they may stay. Write the layout strings for the new layout: a grid\'s header is a wide row, so rewrite a header made as a narrow column (slider_head_pos "2") as a wide row; a badge\'s rating_layout is the badge itself (BADGES below)', ALL],
             slider_head_pos: [one('1', '2', '3'), '"1" the header above the cards, "2" beside the cards as a narrow column (a grid draws it above), "3" below the cards', 'slider grid'],
             header_hide_social: [BOOL, 'true removes the whole rating header'],
-            star_icon: [one('star', 'tile', 'round'), '"tile" draws every star white in a square of the star colour, "round" in a circle, "star" an outline star. Leave it out for plain stars'],
+            star_icon: [one('star', 'tile', 'round'), '"tile" draws every star white in a square of the star colour, "round" in a circle, "star" an outline star. Leave it out for plain stars', ALL],
             dark_theme: [BOOL, 'true when the page behind the widget is dark, false when it is light. Leave it out when you do not know: the plugin keeps what the owner has set. On a dark page give the header light colours, the card a dark fill or none, and a band a dark colour too']
         }],
         ['Slider', 'slider', {
@@ -365,7 +365,8 @@ const GRW_MODEL = (function () {
         '--img-filter': [v => v === 'none' || v === 'grayscale(1)', 'none or grayscale(1)'],
         '--card-text-lines': [v => /^([2-8]|none)$/.test(v), '2 to 8, or none']
     };
-    ['--card-br-color', '--card-band-bg', '--card-sep-color', '--card-star-color', '--name-color', '--card-color', '--time-color'].forEach(n => { CODE_VARS[n] = [hex, '#rrggbb']; });
+    ['--card-br-color', '--card-band-bg', '--card-star-color', '--name-color', '--card-color', '--time-color'].forEach(n => { CODE_VARS[n] = [hex, '#rrggbb']; });
+    CODE_VARS['--card-sep-color'] = [v => hex(v) || v === 'currentColor', '#rrggbb or currentColor'];
 
     // As Themes::css_vars takes a value: an unclosed bracket or comment would swallow every declaration after it.
     const plain = v => {
@@ -377,8 +378,8 @@ const GRW_MODEL = (function () {
     // The layouts a key of a code belongs to, or null for a key that is no option: a badge's content is its rating layout.
     const layoutsOf = k => k === 'card_layout' ? CARDS : k === 'rating_layout' ? LAYOUTS : CODE_OPTS[k] ? CODE_OPTS[k].layouts : null;
 
-    // A bar spans an edge; a badge at "top" or "bottom" would lie across the screen as an unseen strip that takes the clicks.
-    const posFits = (pos, bar) => !!bar || pos !== 'top' && pos !== 'bottom';
+    // A bar spans an edge; a badge at "top" or "bottom" would lie across the screen as an unseen strip that takes the clicks; a design with badge_pos embed has the page alone.
+    const posFits = (pos, o) => o.badge_pos === 'embed' ? pos === 'embed' : !!o.badge_bar || pos !== 'top' && pos !== 'bottom';
 
     // A bar gives its phrase a width along the rating's row (badge.css); in a column that width would be the bar's height.
     const barForm = layout => {
@@ -391,7 +392,7 @@ const GRW_MODEL = (function () {
     // Whether the widget's current code shows option k (left out when it is the default): what codeOf hands out, and all a code can replace.
     const inCode = (options, k, d) => {
         const v = stored(read(k, options[k], d));
-        return !KEPT.includes(k) && CODE_OPTS[k].layouts.includes(options.view_mode) && CODE_OPTS[k].test(v) && (k !== 'badge_pos' || posFits(v, options.badge_bar));
+        return !KEPT.includes(k) && CODE_OPTS[k].layouts.includes(options.view_mode) && CODE_OPTS[k].test(v) && (k !== 'badge_pos' || posFits(v, options));
     };
 
     // The options every badge holds, at Core's defaults: its pick and its opening put them under it, and its editor reads them as they are.
@@ -427,7 +428,7 @@ const GRW_MODEL = (function () {
             if (!CODE_OPTS[k].test(v)) errors.push(k + ': use ' + CODE_OPTS[k].words + '.');
             else opts[k] = v;
         });
-        if (opts.badge_pos && !posFits(opts.badge_pos, opts.badge_bar)) errors.push('badge_pos "' + opts.badge_pos + '" is a bar\'s place: send badge_bar true with it, or use a corner.');
+        if (opts.badge_pos && !posFits(opts.badge_pos, opts)) errors.push('badge_pos "' + opts.badge_pos + '" is a bar\'s place: send badge_bar true with it, or use a corner.');
         if (opts.badge_bar === true && opts.rating_layout && !barForm(opts.rating_layout)) errors.push('rating_layout: on a bar (badge_bar true) the phrase stands on the rating\'s line, as in "(stars{logo}+count{dot})+phrase"; a phrase under the rating is a badge\'s form.');
         const given = code.vars && typeof code.vars === 'object' ? code.vars : {};
         Object.keys(given).forEach(n => {

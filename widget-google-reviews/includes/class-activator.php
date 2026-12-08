@@ -38,6 +38,7 @@ class Activator {
             'grw_notice_msg',
             'grw_notice_type',
             'grw_rev_notice_hide',
+            'grw_update_notice_hide',
             'grw_last_error',
             'rplg_rev_notice_show',
             'grw_rate_us',

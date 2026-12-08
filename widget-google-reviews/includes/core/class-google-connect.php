@@ -69,6 +69,7 @@ class Google_Connect {
                 $response = compact('error');
             } else {
                 check_admin_referer('grw_wpnonce', 'grw_wpnonce');
+                do_action('grw_connect_google');
 
                 if (isset($_POST['key'])) {
                     $key = sanitize_text_field(wp_unslash($_POST['key']));
@@ -153,7 +154,7 @@ class Google_Connect {
                     if ($status == 'REQUEST_DENIED') {
                         $res = wp_remote_post('https://places.googleapis.com/v1/places:autocomplete', array(
                             'headers' => array('Content-Type' => 'application/json', 'X-Goog-Api-Key' => $key),
-                            'body'    => json_encode(array('input' => $input, 'includedPrimaryTypes' => array('establishment'))),
+                            'body'    => json_encode(array('input' => $input, 'includedPrimaryTypes' => array('establishment'), 'includePureServiceAreaBusinesses' => true)),
                         ));
                         $result = json_decode(wp_remote_retrieve_body($res));
                         $status = isset($result->error->status) ? $result->error->status : (is_object($result) ? 'OK' : '');

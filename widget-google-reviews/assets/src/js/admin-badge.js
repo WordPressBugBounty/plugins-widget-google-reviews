@@ -9,6 +9,7 @@ function grw_badge_kit(W, data, cfg) {
     const STICKER = t => /^badge:sticker-/.test(t.id);
     const named = () => PRESETS.find(p => p.name === state.presetName) || null;
     const isSticker = () => { const p = named(); return !!p && STICKER(p); };
+    const inPageOnly = o => { const p = PRESETS.find(x => x.id === o.theme); return !!p && p.opts.badge_pos === 'embed'; };
     // A sticker edited away from its design and reloaded is a badge again in the texts, as it is in the gallery filter.
     const noun = () => isSticker() ? 'sticker' : 'badge';
     const KIND = 'rating';
@@ -194,8 +195,9 @@ function grw_badge_kit(W, data, cfg) {
         const widths = {};
         // A bar in a corner is drawn at that edge, so its button lights up the edge it collapses to.
         const posOf = () => { const bar = !!o.badge_bar, pos = o.badge_pos || 'right'; return {bar, v: bar && pos !== 'embed' ? (/^top/.test(pos) ? 'top' : 'bottom') : pos}; };
-        const posGroups = [];
-        const posRow = (rows, title, items, bar) => {
+        const posGroups = [], inPage = inPageOnly(o);
+        const posRow = (rows, title, all, bar) => {
+            const items = all.filter(([v]) => M.posFits(v, {badge_bar: bar, badge_pos: inPage && 'embed'}));
             const g = h('div', {class: 'grw-pl-seg grw-pl-seg-grid'});
             items.forEach(([v, t]) => {
                 const b = h('button', {type: 'button'}, esc(t));
@@ -249,7 +251,7 @@ function grw_badge_kit(W, data, cfg) {
             const names = ELEMENTS.filter(e => e[2] === sizeVar).map(e => e[0]);
             return {type: 'custom', if: () => names.some(n => M.has(layout(), KIND, n) || n === 'logo' && corner()), render: () => {
                 const box = h('div');
-                box.append(ui.slider(label + ' size', 50, 300, 1, pct, '%', n => { const c = n == pct ? was : px ? Math.round(n / 100 * base) + 'px' : n / 100 + 'em'; W.setStyleVar(v, c); paint(v, c); }));
+                box.append(ui.slider(label + ' size', 50, 400, 1, pct, '%', n => { const c = n == pct ? was : px ? Math.round(n / 100 * base) + 'px' : n / 100 + 'em'; W.setStyleVar(v, c); paint(v, c); }));
                 if (colorVar) {
                     const had = W.styleVar(colorVar), init = had || (TONE_FG[o.badge_tone] || TONE_FG.light)[toneAt];
                     box.append(...ui.row(label + ' color', ui.color(init, label + ' color', c => { const w = c.toLowerCase() === init.toLowerCase() ? had : c; W.setStyleVar(colorVar, w); paint(colorVar, w); })));
@@ -267,13 +269,13 @@ function grw_badge_kit(W, data, cfg) {
                 {type: 'custom', render: () => {
                     const rows = h('div', {class: 'grw-pl-pos'});
                     posRow(rows, isSticker() ? 'Sticker' : 'Badge', POS_PILL, false);
-                    posRow(rows, 'Bar', POS_BAR, true);
+                    if (!inPage) posRow(rows, 'Bar', POS_BAR, true);
                     rows.append(offSite);
                     return rows;
                 }, read: () => {
                     const cur = posOf();
                     posGroups.forEach(({g, items, bar}) => W.press(g, bar === cur.bar ? g.children[items.findIndex(([v]) => v === cur.v)] : null));
-                    offSite.hidden = !(state.global && o.badge_pos === 'embed');
+                    offSite.hidden = !(state.global && o.badge_pos === 'embed' && !inPage);
                 }},
                 {type: 'toggle', key: 'hide_float_badge', label: 'Hide on mobile'}
             ]},
@@ -327,12 +329,12 @@ function grw_badge_kit(W, data, cfg) {
     /* ------------------------------------------------------------ step 3: publish */
 
     function renderPublish(row) {
-        const embed = (state.options || {}).badge_pos === 'embed';
+        const o = state.options || {}, embed = o.badge_pos === 'embed';
         const label = on => on ? 'Displayed on the site' : 'Display on the site';
         if (embed) {
             // The switch is shown off, so the user learns why this badge cannot go on every page.
             const btn = h('button', {type: 'button', class: 'button button-primary button-hero', disabled: true}, label(false));
-            row.append(btn, h('p', {class: 'description'}, 'This ' + noun() + ' sits in the page content. Pick a corner or bar position in Set up to show it on every page.'));
+            row.append(btn, h('p', {class: 'description'}, 'This ' + noun() + ' sits in the page content.' + (inPageOnly(o) ? '' : ' Pick a corner or bar position in Set up to show it on every page.')));
         } else {
             const btn = h('button', {type: 'button', class: 'button button-primary button-hero'}, label(state.global));
             btn.disabled = state.global || state.saving;

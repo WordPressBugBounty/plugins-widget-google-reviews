@@ -238,6 +238,14 @@ class Google_Dao {
         );
     }
 
+    // When the place refreshed longest ago was refreshed, in seconds; null without places.
+    public function oldest_update() {
+        global $wpdb;
+
+        $updated = $wpdb->get_var("SELECT MIN(COALESCE(updated, 0)) FROM " . $wpdb->prefix . Database::BUSINESS_TABLE);
+        return $updated === null ? null : (int) ($updated / 1000);
+    }
+
     // A place with the number of distinct reviews the plugin holds for it.
     private function place_columns() {
         global $wpdb;

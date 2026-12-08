@@ -104,7 +104,7 @@ function grw_popup_mark(el, text) {
 }
 
 // The popup list is fetched on the first click: the lightbox opens at once on a skeleton, the reviews take its place.
-function grw_ajax_popup(rootEl, src, common) {
+function grw_ajax_popup(rootEl, common) {
     let popupEl = null, phrase;
     // Another lightbox opened meanwhile takes the node out of the wrap; it must be left alone then.
     const onScreen = el => {
@@ -115,6 +115,8 @@ function grw_ajax_popup(rootEl, src, common) {
     return function(p) {
         phrase = p;
         if (!popupEl) {
+            // Post HTML can forge a root with any data-*, so the popup's address comes from the plugin, not from the root.
+            const src = GRW_PUBLIC_VARS.ajax + '?action=grw_reviews&id=' + encodeURIComponent(rootEl.dataset.id);
             const el = popupEl = document.createElement('div');
             el.className = rootEl.className + ' grw-popup';
             el.innerHTML = '<div class="grw-popup-skel">' + '<div><i></i><div><b></b><b></b><b></b></div></div>'.repeat(5) + '</div>';
@@ -223,8 +225,8 @@ function grw_init(el, layout) {
         readmore : 'wp-more-toggle'
     });
     common.init();
-    const src = rootEl.dataset.reviews, inline = rootEl.querySelector('.grw-popup');
-    const popup = src && rpi.Lightbox ? grw_ajax_popup(rootEl, src, common) : inline && rpi.Lightbox && layout != 'rating' ? p => grw_popup_open(rootEl, inline, p) : null;
+    const inline = rootEl.querySelector('.grw-popup');
+    const popup = rootEl.hasAttribute('data-reviews') && rpi.Lightbox ? grw_ajax_popup(rootEl, common) : inline && rpi.Lightbox && layout != 'rating' ? p => grw_popup_open(rootEl, inline, p) : null;
     // With the option on, a card's "read more" opens the popup on its review instead of the text in the card.
     const onmore = popup && layout != 'badge' ? function() { popup({id: this.closest('.grw-review').dataset.id}); return false; } : null;
     rootEl.querySelectorAll('.rpi-card .wp-google-feedback').forEach(fb => grw_more(fb, options, onmore));
@@ -295,7 +297,8 @@ function grw_boot() {
         (function(elem) {
             // A root inside another widget came from review content, not from the plugin.
             if (elem.parentElement && elem.parentElement.closest('.wp-gr')) return;
-            grw_init(elem, elem.getAttribute('data-layout'));
+            // A root that fails (a forged one in a post) must not stop the widgets after it.
+            try { grw_init(elem, elem.getAttribute('data-layout')); } catch (e) { console.error(e); }
         })(els[i]);
     }
 }

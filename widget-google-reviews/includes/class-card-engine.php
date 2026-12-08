@@ -29,7 +29,7 @@ class Card_Engine {
             'elements' => array('photo', 'name', 'title', 'scale', 'grade', 'stars', 'based', 'count', 'powered', 'wordmark', 'logo', 'badge_photo', 'badge_name', 'label', 'phrase', 'avatars', 'write', 'seeall'),
             'attrs'    => array('top' => array('photo'), 'side' => array('photo'), 'bottom' => array('photo'), 'logo' => array('photo', 'name', 'stars', 'scale', 'based'),
                                 'stars' => array('text'), 'nonum' => array('stars'), 'one' => array('stars'), 'first' => array('stars'),
-                                'outof' => array('grade'), 'short' => array('based', 'powered'), 'bold' => array('based', 'count'), 'dot' => array('count', 'based', 'label'),
+                                'outof' => array('grade'), 'star' => array('grade'), 'short' => array('based', 'powered'), 'bold' => array('based', 'count'), 'dot' => array('count', 'based', 'label'),
                                 'noauthor' => array('phrase'), 'icon' => array('label'), 'n' => array('avatars')),
         ),
     );
@@ -253,6 +253,23 @@ class Card_Engine {
             if (!isset($n['spacer'])) return true;
         }
         return false;
+    }
+
+    // The attrs of the element $el in the model (an element appears once), an empty array when it is not there.
+    public static function element_attrs($model, $el) {
+        $walk = function($n) use (&$walk, $el) {
+            if (isset($n['el'])) return $n['el'] === $el ? (isset($n['attrs']) ? $n['attrs'] : array()) : null;
+            foreach (isset($n['items']) ? $n['items'] : array() as $c) {
+                $found = $walk($c);
+                if ($found !== null) return $found;
+            }
+            return null;
+        };
+        foreach ($model ? $model['sections'] : array() as $c) {
+            $found = $walk($c);
+            if ($found !== null) return $found;
+        }
+        return array();
     }
 
     public static function serialize($model) {

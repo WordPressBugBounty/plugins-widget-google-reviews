@@ -170,6 +170,7 @@ class Assets {
             array_push($scripts, 'rpi-card-editor-js');
         }
         $this->register_scripts_loop($scripts);
+        wp_localize_script('grw-public-main-js', 'GRW_PUBLIC_VARS', array('ajax' => admin_url('admin-ajax.php')));
     }
 
     // What this admin screen needs: grw's pages everything, the Plugins page the deactivation survey, a block editor the block's preview.

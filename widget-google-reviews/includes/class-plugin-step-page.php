@@ -83,7 +83,7 @@ abstract class Plugin_Step_Page {
     protected function render_page($id, $class, $vars, $first) {
         wp_nonce_field('grw_wpnonce', 'grw_nonce');
         ?>
-        <div id="<?php echo esc_attr($id); ?>" class="grw-badge-page <?php echo esc_attr($class); ?>" data-vars="<?php echo esc_attr(wp_json_encode($vars)); ?>">
+        <div id="<?php echo esc_attr($id); ?>" class="grw-badge-page <?php echo esc_attr($class); ?>" data-vars="<?php echo View::json_attr($vars); ?>">
             <ol class="grw-badge-steps">
                 <li data-step="1" class="grw-badge-step-on"><span>1</span><?php echo esc_html($first); ?></li>
                 <li data-step="2"><span>2</span>Set up</li>

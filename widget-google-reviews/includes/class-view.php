@@ -45,7 +45,7 @@ class View {
         $cls = $this->root_cls($options);
         self::$rendered[] = (string) $feed_id;
 
-        ?><div class="wp-gr rpi<?php echo $cls; ?>"<?php if ($style) { ?> style="<?php echo esc_attr($style); ?>"<?php } ?> data-id="<?php echo esc_attr($feed_id); ?>" data-layout="<?php echo esc_attr($options->view_mode); ?>" data-exec="false" data-options='<?php echo esc_attr($this->options($options)); ?>'<?php if (!$is_admin && $this->ajax_popup($reviews, $options)) { ?> data-reviews="<?php echo esc_url(admin_url('admin-ajax.php?action=grw_reviews&id=' . (int) $feed_id)); ?>"<?php } ?>><?php
+        ?><div class="wp-gr rpi<?php echo $cls; ?>"<?php if ($style) { ?> style="<?php echo esc_attr($style); ?>"<?php } ?> data-id="<?php echo esc_attr($feed_id); ?>" data-layout="<?php echo esc_attr($options->view_mode); ?>" data-exec="false" data-options='<?php echo self::json_attr($this->options($options)); ?>'<?php if (!$is_admin && $this->ajax_popup($reviews, $options)) { ?> data-reviews<?php } ?>><?php
             $rows = false;
             switch ($options->view_mode) {
                 case 'slider':
@@ -85,13 +85,16 @@ class View {
         return $options->dark_theme ? ' wp-dark' : '';
     }
 
+    // JSON for an HTML attribute: with & ' " < > inside strings as \u escapes, esc_attr cannot leave an entity of the data for the browser to decode.
+    public static function json_attr($data) {
+        return esc_attr(wp_json_encode($data, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP));
+    }
+
     private function options($options) {
-        return json_encode(
-            array(
-                'text_size' => $options->text_size,
-                'trans'     => array(
-                    'read more' => __('read more', 'widget-google-reviews')
-                )
+        return array(
+            'text_size' => $options->text_size,
+            'trans'     => array(
+                'read more' => __('read more', 'widget-google-reviews')
             )
         );
     }
@@ -104,7 +107,7 @@ class View {
         };
         if ($pos == '1') $header();
         ?><div class="grw-row grw-row-m" data-options='<?php
-            echo esc_attr(json_encode(
+            echo self::json_attr(
                 array(
                     'speed'       => $options->slider_speed ? $options->slider_speed : 3,
                     'autoplay'    => $options->slider_autoplay,
@@ -112,7 +115,7 @@ class View {
                     'mousestop'   => $options->slider_mousestop,
                     'breakpoints' => $options->slider_breakpoints
                 )
-            )); ?>'><?php
+            ); ?>'><?php
             if ($pos == '2') $header();
             $count = count($reviews);
             if ($count > 0) {
@@ -152,11 +155,11 @@ class View {
         };
         if (!$below) $header();
         ?><div class="grw-row grw-row-m" data-options='<?php
-            echo esc_attr(json_encode(
+            echo self::json_attr(
                 array(
                     'breakpoints' => $options->slider_breakpoints
                 )
-            )); ?>'>
+            ); ?>'>
             <?php if (count($reviews) > 0) { ?>
             <div class="grw-content">
                 <div class="grw-content-inner">
@@ -227,7 +230,6 @@ class View {
         if ($bar)                              $cls[] = 'rpi-badge-bar';
 
         $style = array();
-        if ($options->badge_size) $style[] = '--badge-fs:' . (float) $options->badge_size . 'px';
         if ($options->badge_width && $options->badge_width !== 'auto') $style[] = '--badge-width:' . (int) $options->badge_width . 'px';
         $style[] = 'display:none';
 
@@ -240,7 +242,7 @@ class View {
         $popup = $this->badge_popup($reviews, $options);
         $model = $this->rating_model($options);
 
-        ?><div class="rpi-badge-cnt rpi-badge-live rpi-badge-<?php echo esc_attr($edge); if ($bar) echo ' rpi-badge-cnt-bar'; if ($options->hide_float_badge) echo ' rpi-badge-hide'; ?>" data-opts='<?php echo esc_attr($this->badge_options($options, $live, $biz, $businesses, $model)); ?>'>
+        ?><div class="rpi-badge-cnt rpi-badge-live rpi-badge-<?php echo esc_attr($edge); if ($bar) echo ' rpi-badge-cnt-bar'; if ($options->hide_float_badge) echo ' rpi-badge-hide'; ?>"<?php if ($options->badge_size) echo ' style="--badge-fs:' . (float) $options->badge_size . 'px"'; ?> data-opts='<?php echo self::json_attr($this->badge_options($options, $live, $biz, $businesses, $model)); ?>'>
             <div class="<?php echo implode(' ', $cls); ?>" style="<?php echo esc_attr(implode(';', $style)); ?>"<?php if ($biz->provider !== 'summary') { ?> data-id="<?php echo esc_attr($biz->id); ?>" data-provider="<?php echo esc_attr($biz->provider); ?>"<?php } ?>>
                 <?php if ($options->badge_close) { ?><div class="rpi-x"></div><?php } ?>
                 <?php if ($model) {
@@ -263,23 +265,6 @@ class View {
                 <?php } ?>
             </div>
         </div><?php
-    }
-
-    // The attrs of an element in a parsed layout, or an empty array.
-    private static function element_attrs($model, $el) {
-        $walk = function($n) use (&$walk, $el) {
-            if (isset($n['el'])) return $n['el'] === $el ? (isset($n['attrs']) ? $n['attrs'] : array()) : null;
-            foreach (isset($n['items']) ? $n['items'] : array() as $c) {
-                $found = $walk($c);
-                if ($found !== null) return $found;
-            }
-            return null;
-        };
-        foreach ($model['sections'] as $c) {
-            $found = $walk($c);
-            if ($found !== null) return $found;
-        }
-        return array();
     }
 
     // The rating layout as a model, or null when the widget has none or it does not parse: the header and badge flags draw it then.
@@ -329,7 +314,8 @@ class View {
                 return '<div class="' . $cls($o, 'wp-google-scale') . '">' . esc_html($this->scale($rating, $place->review_count)) . '</div>';
             },
             'grade' => function($d, $o) use ($rating, $cls, $attr) {
-                return '<span class="' . $cls($o, 'grw-grade') . '">' . esc_html($rating) . ($attr($o, 'outof') ? '<small>/5</small>' : '') . '</span>';
+                return '<span class="' . $cls($o, 'grw-grade') . '">' . esc_html($rating) . ($attr($o, 'outof') ? '<small>/5</small>' : '')
+                    . ($attr($o, 'star') ? '<span class="rpi-stars" style="--rating:' . esc_attr($rating) . ';--stars:1"></span>' : '') . '</span>';
             },
             // A logo drawn by ::before would clash with the stars' own pseudo-elements, so the stars get a wrapper that carries it.
             'stars' => function($d, $o) use ($rating, $options, $provider, $attr) {
@@ -424,7 +410,7 @@ class View {
             }
         }
         // badge.js rotates the phrases itself and takes the author decision from the options: the layout owns it, so it is handed over here.
-        if ($model) $opts['badge_author_hide'] = !empty(self::element_attrs($model, 'phrase')['noauthor']);
+        if ($model) $opts['badge_author_hide'] = !empty(Card_Engine::element_attrs($model, 'phrase')['noauthor']);
         $opts['badge_style'] = 'live';
         $opts['badge_pos'] = $this->badge_pos($options);
         $opts['live'] = $live;
@@ -446,7 +432,7 @@ class View {
             '%1 reviews'                           => __('%1 reviews', 'widget-google-reviews'),
             '%1 left %2 review'                    => __('%1 left %2 review', 'widget-google-reviews'),
         );
-        return json_encode($opts, JSON_UNESCAPED_UNICODE);
+        return $opts;
     }
 
     private function badge_first($biz, $live, $hide_author) {
@@ -882,9 +868,9 @@ class View {
         return empty($options->aria_label) || empty($aria_label) ? '' : (empty($role) ? '' : ' role="' . $role . '"') . ' aria-label="' . $aria_label . '"';
     }
 
-    // A photo that fails to load becomes $fallback by its own onerror: it works before the widget's scripts load.
+    // A photo that fails to load becomes $fallback by its own onerror, before the widget's scripts load; outerHTML parses that markup again, so it is encoded whole, its own entities included (esc_attr() leaves them single).
     function grw_image($src, $alt, $lazy, $fallback, $atts = '', $cls = '') {
-        ?><div class="grw-img-wrap<?php if ($cls) echo ' ' . $cls; ?>"><img class="grw-img" src="<?php echo esc_url($src); ?>"<?php if ($lazy) { ?> loading="lazy"<?php } ?> alt="<?php echo esc_attr($alt); ?>" width="50" height="50" data-fallback="<?php echo esc_attr($fallback); ?>" onerror="this.outerHTML=this.dataset.fallback" <?php echo $atts; ?>></div><?php
+        ?><div class="grw-img-wrap<?php if ($cls) echo ' ' . $cls; ?>"><img class="grw-img" src="<?php echo esc_url($src); ?>"<?php if ($lazy) { ?> loading="lazy"<?php } ?> alt="<?php echo esc_attr($alt); ?>" width="50" height="50" data-fallback="<?php echo esc_textarea($fallback); ?>" onerror="this.outerHTML=this.dataset.fallback" <?php echo $atts; ?>></div><?php
     }
 
     // A place with a broken photo shows the storefront, a person the letter avatar: the same in the CDN view.js and brb.

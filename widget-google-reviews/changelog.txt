@@ -1,5 +1,15 @@
 == Changelog ==
 
+= 7.3.3 =
+* New: badge designs "Large stars" and "Large rating".
+* New: slider designs "Large stars header" and "Large rating header".
+* New: a dashboard reminder when reviews have not been updated for 7 days.
+* Improved: the place search finds businesses without a street address.
+* Improved: place names and review texts are always shown as plain text.
+* Fixed: a quote in a place name or review could stop the badge or other widgets from loading.
+* Fixed: the review request came back after "OK, you deserve it".
+* Updated to WordPress 7.2
+
 = 7.3.2 =
 * New: Design with AI works for every layout, badges included, and can set any option of the widget.
 * New: Card option "Gradient angle".

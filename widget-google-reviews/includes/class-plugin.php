@@ -7,6 +7,7 @@ use WP_Rplg_Google_Reviews\Includes\Admin\Admin_Tophead;
 use WP_Rplg_Google_Reviews\Includes\Admin\Admin_Notice;
 use WP_Rplg_Google_Reviews\Includes\Admin\Admin_Feed_Columns;
 use WP_Rplg_Google_Reviews\Includes\Admin\Admin_Rev;
+use WP_Rplg_Google_Reviews\Includes\Admin\Admin_Update;
 use WP_Rplg_Google_Reviews\Includes\Admin\Admin_Rateus_Ajax;
 use WP_Rplg_Google_Reviews\Includes\Admin\Admin_Deactivate;
 
@@ -155,6 +156,9 @@ final class Plugin {
 
             $admin_rev = new Admin_Rev();
             $admin_rev->register();
+
+            $admin_update = new Admin_Update($google_dao);
+            $admin_update->register();
 
             $rateus_ajax = new Admin_Rateus_Ajax();
 

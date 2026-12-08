@@ -639,6 +639,10 @@
     color: var(--head-scale-color, #eeeeee)!important
 }
 
+.wp-gr.wp-dark .grw-grade {
+    color: var(--head-grade-color, var(--head-scale-color, #eeeeee))!important
+}
+
 .wp-gr.wp-dark .wp-google-time,
 .wp-gr.wp-dark .grw-platform {
     color: #bbb!important

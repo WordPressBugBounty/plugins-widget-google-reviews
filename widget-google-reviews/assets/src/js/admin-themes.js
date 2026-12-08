@@ -34,14 +34,9 @@ function grw_themes_page() {
 
     /* ------------------------------------------------------------ step 1 */
 
-    // The design's variables as the gallery shows them: under "Dark site background" the dark look, with the stars colour picked above.
-    const galleryVars = t => {
-        const sh = state.shared;
-        let sv = M.text(t.vars);
-        if (sh.dark) sv = M.dark(sv, true, C.shadows);
-        if (sh.color) sv += '--star-color:' + sh.color + ';';
-        return sv;
-    };
+    // The design's variables as the gallery shows them: the stars colour picked above in place of the design's own, under "Dark site background" the dark look.
+    const lightVars = t => M.text(state.shared.color ? Object.assign({}, t.vars, {'--star-color': state.shared.color}) : t.vars);
+    const galleryVars = t => state.shared.dark ? M.dark(lightVars(t), true, C.shadows) : lightVars(t);
 
     // The look over the server's render: star colour and dark come from the controls above the gallery.
     function look(stage) {
@@ -49,7 +44,10 @@ function grw_themes_page() {
         stage.classList.toggle('grw-themes-dark', sh.dark);
         if (!r) return;
         r.classList.toggle('wp-dark', sh.dark);
-        if (stage.grwTheme) W.paint(stage, galleryVars(stage.grwTheme) + (sh.color ? '' : '--star-color:;'));
+        if (!stage.grwTheme) return;
+        // W.paint sets only what it is given: what an earlier look left on the root and this one does not hold goes as an empty value.
+        const v = M.pairs(galleryVars(stage.grwTheme));
+        W.paint(stage, Object.assign(Object.fromEntries([...r.style].filter(n => n.startsWith('--') && !(n in v)).map(n => [n, ''])), v));
     }
 
     // A grid tile shows whole rows: two, then two more on each "More reviews", as many cards a row as its width holds.
@@ -78,7 +76,7 @@ function grw_themes_page() {
         state.options.theme = t.id;
         state.options.style_vars = galleryVars(t);
         // The design's own light look, for "Dark site background" switched off on step 2 after a pick made with it on.
-        state.light = sh.dark ? M.text(t.vars) + (sh.color ? '--star-color:' + sh.color + ';' : '') : null;
+        state.light = sh.dark ? lightVars(t) : null;
         state.kept = {};
         state.darkened = null;
         if (sh.dark) state.options.dark_theme = true;
@@ -87,11 +85,11 @@ function grw_themes_page() {
         state.presetName = null;
     }
 
-    // The design copied into the widget as a pick on step 1 does it, with the gallery toggles as the widget has them; a badge keeps a position its form can take.
+    // The design copied into the widget as a pick on step 1 does it, with the gallery toggles as the widget has them; a badge keeps the user's own position where the new design has it.
     function applyDesign(t) {
-        const o = state.options;
+        const o = state.options, was = C.themes.find(x => x.id === o.theme), own = !was || o.badge_pos !== was.opts.badge_pos;
         Object.assign(state.shared, {dark: !!o.dark_theme, anonym: !!o.anonym_avatar});
-        if (t.opts.view_mode === 'badge') kit.pick(t, {badge_pos: M.posFits(o.badge_pos, t.opts.badge_bar) ? o.badge_pos : undefined, anonym_avatar: o.anonym_avatar || undefined});
+        if (t.opts.view_mode === 'badge') kit.pick(t, {badge_pos: own && M.posFits(o.badge_pos, t.opts) ? o.badge_pos : undefined, anonym_avatar: o.anonym_avatar || undefined});
         else pickTheme(t);
     }
 
@@ -139,7 +137,7 @@ function grw_themes_page() {
         const stars = h('span', {class: 'grw-themes-stars'});
         const color = h('input', {type: 'color', class: 'grw-badge-color', list: 'grw-badge-colors', 'aria-label': 'Stars color', title: 'Stars color'});
         color.value = sh.color || W.STAR;
-        // Dragging in the picker fires "input" many times a frame: meanwhile only the star variables move, once a frame;
+        // Dragging in the picker fires "input" many times a frame: meanwhile the drawn widgets are only repainted, once a frame;
         // "change" (the picker released or closed) redraws the badges and the rest.
         let frame = 0;
         color.oninput = () => {
@@ -148,7 +146,7 @@ function grw_themes_page() {
             frame = requestAnimationFrame(() => {
                 frame = 0;
                 const c = sh.color || '';
-                stages.forEach(st => W.paint(st, {'--star-color': c}));
+                stages.forEach(look);
                 host.querySelectorAll('.grw-badge-root').forEach(r => c ? r.style.setProperty('--badge-star-color', c) : r.style.removeProperty('--badge-star-color'));
             });
         };

@@ -60,7 +60,7 @@ photo (the reviewer's photo), name, time (the review's date), stars, text (the r
 - The section that follows the text sticks to the bottom of the card.
 
 rating_layout elements
-photo (the business photo), name (the business name), scale (a word for the rating, such as "Excellent"), grade (the number alone, 4.8; grade{outof} prints 4.8/5), stars (the number, then the stars; stars{nonum} the stars only; stars{one} a single star), based ("Based on 1,284 reviews"; based{short} "1,284 reviews"; based{bold} the number in bold; based{dot} a dot before it), powered ("powered by Google"; powered{short} the Google wordmark alone), logo (the Google G), avatars{n:5} (a row of five reviewer photos), write (the "review us on Google" button).
+photo (the business photo), name (the business name), scale (a word for the rating, such as "Excellent"), grade (the number alone, 4.8; grade{outof} prints 4.8/5; grade{star} puts one star after the number), stars (the number, then the stars; stars{nonum} the stars only; stars{one} a single star), based ("Based on 1,284 reviews"; based{short} "1,284 reviews"; based{bold} the number in bold; based{dot} a dot before it), powered ("powered by Google"; powered{short} the Google wordmark alone), logo (the Google G), avatars{n:5} (a row of five reviewer photos), write (the "review us on Google" button).
 - Beside the cards (slider_head_pos "2") the header is narrow: one item a line, usually {center}.
 - Above or below the cards, and in a grid, the header is a wide row: items on one line with "+", and "~" before the button.
 - A list and a rating may have either: a narrow column or a wide row.
