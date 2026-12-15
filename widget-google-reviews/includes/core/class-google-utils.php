@@ -15,13 +15,15 @@ class Google_Utils {
         $this->dao = $dao;
     }
 
-    // The cron's refresh of one place in one language ($local_img: a value or a closure, read when the place has none); null without an API key.
-    public function refresh($place, $lang, $local_img) {
+    // Read with the site's Google key, else through the RichPlugins service; a place not stored yet came from the key's Google search.
+    public static function by_key($place) {
         $key = get_option('grw_google_api_key');
-        if (!$key || strlen($key) === 0) {
-            return null;
-        }
-        return $this->call('refresh', $place->place_id, $lang, $key, Place_Settings::local_img($place, $local_img));
+        return !empty($key) && Place_Settings::platform($place) === 'google';
+    }
+
+    // The cron's refresh of one place in one language ($local_img: a value or a closure, read when the place has none).
+    public function refresh($place, $lang, $local_img) {
+        return $this->call('refresh', $place->place_id, $lang, get_option('grw_google_api_key'), Place_Settings::local_img($place, $local_img));
     }
 
     public function local_img($pid, $default) {

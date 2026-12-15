@@ -4,6 +4,7 @@ namespace WP_Rplg_Google_Reviews\Includes;
 
 use WP_Rplg_Google_Reviews\Includes\Core\Core;
 use WP_Rplg_Google_Reviews\Includes\Core\Google_Dao;
+use WP_Rplg_Google_Reviews\Includes\Core\Google_Utils;
 use WP_Rplg_Google_Reviews\Includes\Core\Place_Settings;
 
 class Plugin_Places {
@@ -31,7 +32,7 @@ class Plugin_Places {
     }
 
     // The languages a place's reviews were fetched in, the one an update takes by default first.
-    private function langs($place) {
+    public function langs($place) {
         $langs = $this->dao->get_place_langs($place->id);
         return array_values(array_unique(array_merge(array($this->dao->place_lang($place, $langs)), $langs)));
     }
@@ -53,7 +54,7 @@ class Plugin_Places {
             'id'       => $place->place_id,
             'lang'     => $this->dao->place_lang($place),
             'name'     => $place->name,
-            'platform' => 'google',
+            'platform' => Place_Settings::platform($place),
         );
     }
 
@@ -107,7 +108,7 @@ class Plugin_Places {
                 <?php } ?>
             </p>
 
-            <table id="grw-places" class="wp-list-table widefat fixed striped grw-places" data-key="<?php echo empty($api_key) ? '0' : '1'; ?>" data-authcode="<?php echo esc_attr((string) get_option('grw_auth_code')); ?>">
+            <table id="grw-places" class="wp-list-table widefat fixed striped grw-places" data-authcode="<?php echo esc_attr((string) get_option('grw_auth_code')); ?>">
                 <thead>
                     <tr>
                         <th scope="col" class="column-primary grw-col-place">Place</th>
@@ -128,12 +129,12 @@ class Plugin_Places {
                     $local_img = Place_Settings::local_img($place, function() use ($place) { return $this->dao->has_local_images($place->id); });
                     $custom_photo = empty($place->custom_photo) ? '' : $place->custom_photo;
                     ?>
-                    <tr data-id="<?php echo esc_attr($place->id); ?>" data-pid="<?php echo esc_attr($place->place_id); ?>" data-url="<?php echo esc_attr((string) $place->map_url); ?>" data-langs="<?php echo esc_attr(wp_json_encode($this->langs($place))); ?>" data-name="<?php echo esc_attr($place->name); ?>" data-reviews="<?php echo esc_attr($facts['db_review_count']); ?>">
+                    <tr data-id="<?php echo esc_attr($place->id); ?>" data-pid="<?php echo esc_attr($place->place_id); ?>" data-langs="<?php echo esc_attr(wp_json_encode($this->langs($place))); ?>" data-name="<?php echo esc_attr($place->name); ?>" data-reviews="<?php echo esc_attr($facts['db_review_count']); ?>" data-key="<?php echo Google_Utils::by_key($place) ? '1' : '0'; ?>">
                         <td class="column-primary grw-col-place" data-colname="Place">
                             <div class="grw-place">
                                 <img src="<?php echo esc_url($photo); ?>" alt="" width="40" height="40" loading="lazy" onerror="if(this.src!='<?php echo esc_url(GRW_GOOGLE_BIZ); ?>')this.src='<?php echo esc_url(GRW_GOOGLE_BIZ); ?>';">
                                 <div class="grw-place-text">
-                                    <strong class="grw-place-name"><?php echo esc_html($place->name); ?></strong>
+                                    <strong class="grw-place-name rpi-logo rpi-logo-<?php echo esc_attr(Place_Settings::platform($place)); ?>"><?php echo esc_html($place->name); ?></strong>
                                     <span class="grw-place-address"><?php echo esc_html((string) $place->address); ?></span>
                                 </div>
                             </div>

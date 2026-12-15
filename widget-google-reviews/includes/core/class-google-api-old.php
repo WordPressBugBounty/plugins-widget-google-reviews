@@ -65,7 +65,8 @@ class Google_Api_Old {
 
             if ($db_save) {
                 $data->cached = !empty($json->cached);
-                $this->dao->save($data, $local_img);
+                $error = $this->dao->save($data, $local_img);
+                if ($error) return array('status' => 'failed', 'result' => array('error_message' => $error));
             }
 
             $business_photo = empty($data->business_photo) ? GRW_GOOGLE_BIZ : $data->business_photo;

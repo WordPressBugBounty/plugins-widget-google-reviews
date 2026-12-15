@@ -78,7 +78,9 @@ class View {
                 ?><script>(function(p){if(!p)return;let w=p.offsetWidth,m=function(a,b){return Math.min(a,b)===a};p.querySelector('.grw-row').classList.replace('grw-row-m','grw-row-'+(m(w,510)?'xs':m(w,750)?'x':m(w,1100)?'s':m(w,1450)?'m':m(w,1800)?'l':'xl'))})(document.currentScript?.closest('.wp-gr'))</script><?php
             }
         ?></div><?php
-        return preg_replace('/[\n\r]|(>)\s+(<)/', '$1$2', ob_get_clean());
+        $html = preg_replace('/[\n\r]|(>)\s+(<)/', '$1$2', ob_get_clean());
+        // A block or a page builder puts this HTML into content that WordPress scans for shortcodes afterwards, so no bracket leaves here as one, in the script above either; do_shortcode() turns &#91; back.
+        return strtr($html, array('[' => '&#091;', ']' => '&#093;'));
     }
 
     private function root_cls($options) {
@@ -235,7 +237,7 @@ class View {
 
         $count = number_format_i18n((int) $biz->review_count);
         $stars = '<span class="rpi-stars" style="--rating:' . esc_attr($biz->rating) . '">' . esc_html($biz->rating) . '</span>';
-        $provider = $biz->provider === 'summary' ? 'google' : $biz->provider;
+        list($provider) = self::lead($biz);
         $top_rated = $options->badge_toprated
             && (float) $biz->rating >= Badge_Live::TOP_RATED_MIN_RATING
             && (int) $biz->review_count >= Badge_Live::TOP_RATED_MIN_TOTAL;
@@ -284,8 +286,9 @@ class View {
     private function rating_product($place, $rating, $photo, $reviews, $options, $live = null) {
         $cls = function($o, $base = '') { return trim($base . ' ' . $o['cls']); };
         $attr = function($o, $name) { return isset($o['attrs'][$name]) ? $o['attrs'][$name] : null; };
-        $provider = $place->provider === 'summary' ? 'google' : $place->provider;
-        $pid = self::place_id($place);
+        list($provider, $pid) = self::lead($place);
+        $platforms = $place->provider === 'summary' ? $place->platforms : array($provider);
+        $multi = count($platforms) > 1;
         $count = number_format_i18n((int) $place->review_count);
         $top = !empty($options->preview_toprated)
             || (float) $rating >= Badge_Live::TOP_RATED_MIN_RATING && (int) $place->review_count >= Badge_Live::TOP_RATED_MIN_TOTAL;
@@ -293,8 +296,8 @@ class View {
             if ($live === null) $live = Badge_Live::build($reviews);
             return $live;
         };
-        $logo = function($o) use ($provider) {
-            return $o['logo'] ? ' rpi-logo_after rpi-logo-' . esc_attr($provider) : '';
+        $logo = function($o) use ($provider, $multi) {
+            return $o['logo'] && !$multi ? ' rpi-logo_after rpi-logo-' . esc_attr($provider) : '';
         };
         return array(
             'photo' => function($d, $o) use ($place, $photo, $options, $cls, $logo) {
@@ -307,8 +310,9 @@ class View {
                     : $this->capture('grw_anchor', $place->url, '', $place->name, $options, sprintf(__('%s place profile', 'widget-google-reviews'), $place->name));
                 return '<div class="' . $cls($o, 'wp-google-name') . $logo($o) . '">' . $inner . '</div>';
             },
-            'title' => function($d, $o) use ($cls) {
-                return '<div class="' . $cls($o, 'wp-google-title') . '">' . esc_html__('Google Rating', 'widget-google-reviews') . '</div>';
+            'title' => function($d, $o) use ($cls, $platforms, $multi) {
+                $title = $multi ? __('Summary Rating', 'widget-google-reviews') : self::phrase($platforms, __('Google Rating', 'widget-google-reviews'), __('%s Rating', 'widget-google-reviews'));
+                return '<div class="' . $cls($o, 'wp-google-title') . '">' . esc_html($title) . '</div>';
             },
             'scale' => function($d, $o) use ($rating, $place, $cls) {
                 return '<div class="' . $cls($o, 'wp-google-scale') . '">' . esc_html($this->scale($rating, $place->review_count)) . '</div>';
@@ -318,9 +322,9 @@ class View {
                     . ($attr($o, 'star') ? '<span class="rpi-stars" style="--rating:' . esc_attr($rating) . ';--stars:1"></span>' : '') . '</span>';
             },
             // A logo drawn by ::before would clash with the stars' own pseudo-elements, so the stars get a wrapper that carries it.
-            'stars' => function($d, $o) use ($rating, $options, $provider, $attr) {
-                $stars = $this->stars($rating, $options, $o['logo'] ? '' : $o['cls'], $attr($o, 'nonum') ? '' : esc_html($rating), $attr($o, 'first'), $attr($o, 'one'));
-                return $o['logo'] ? '<span class="' . trim('rpi-logo rpi-logo-' . esc_attr($provider) . ' ' . $o['cls']) . '" aria-hidden="true">' . $stars . '</span>' : $stars;
+            'stars' => function($d, $o) use ($rating, $options, $provider, $platforms, $attr) {
+                $stars = $this->stars($rating, $provider, $options, $o['logo'] ? '' : $o['cls'], $attr($o, 'nonum') ? '' : esc_html($rating), $attr($o, 'first'), $attr($o, 'one'));
+                return $o['logo'] ? $this->logos($platforms, $stars, $o['cls']) : $stars;
             },
             'based' => function($d, $o) use ($place, $options, $count, $cls, $attr) {
                 // The badge's '%1 reviews' is already translated into every plugin language.
@@ -331,11 +335,14 @@ class View {
                 $n = $attr($o, 'bold') ? '<b>' . $count . '</b>' : $count;
                 return '<span class="' . $cls($o, 'rpi-badge-count' . ($attr($o, 'dot') ? ' rpi-dotted' : '')) . '">' . ($attr($o, 'dot') ? $n : '(' . $n . ')') . '</span>';
             },
-            'powered' => function($d, $o) use ($cls, $attr) {
-                return $this->capture('grw_powered', (bool) $attr($o, 'short'), $o['cls']);
+            'powered' => function($d, $o) use ($attr, $platforms) {
+                return $this->capture('grw_powered', (bool) $attr($o, 'short'), $o['cls'], $platforms);
             },
-            'logo' => function($d, $o) use ($provider) {
-                return $this->logo($provider, '', $o['cls']);
+            'logo' => function($d, $o) use ($platforms) {
+                return $this->logos($platforms, '', $o['cls']);
+            },
+            'corner' => function($d, $o) use ($platforms, $multi) {
+                return $multi ? $this->logos($platforms, '', $o['cls']) : '';
             },
             'label' => function($d, $o) use ($top, $cls, $attr) {
                 if (!$top) return '';
@@ -351,12 +358,12 @@ class View {
                 foreach (array_slice($reviews, 0, $n) as $review) $html .= $this->capture('review_photo', $review, $options);
                 return '<span class="' . $cls($o, 'grw-avatars') . '">' . $html . '</span>';
             },
-            'write' => function($d, $o) use ($pid, $options, $cls) {
-                return '<div class="' . $cls($o, 'wp-google-wr') . '">' . $this->capture('grw_anchor', 'https://search.google.com/local/writereview?placeid=' . $pid, '', __('review us on', 'widget-google-reviews'),
-                    $options, __('review us on Google', 'widget-google-reviews'), 'return rplg_leave_review_window.call(this)', $this->logo('google')) . '</div>';
+            'write' => function($d, $o) use ($pid, $provider, $options, $cls) {
+                return '<div class="' . $cls($o, 'wp-google-wr') . '">' . $this->capture('grw_anchor', self::writereview_url($provider, $pid), '', __('review us on', 'widget-google-reviews'),
+                    $options, self::phrase(array($provider), __('review us on Google', 'widget-google-reviews'), __('review us on %s', 'widget-google-reviews')), 'return rplg_leave_review_window.call(this)', $this->logo($provider)) . '</div>';
             },
-            'seeall' => function($d, $o) use ($place, $pid, $options, $cls) {
-                $url = $options->google_def_rev_link && !empty($place->url) ? $place->url : 'https://search.google.com/local/reviews?placeid=' . $pid;
+            'seeall' => function($d, $o) use ($place, $pid, $provider, $options, $cls) {
+                $url = $options->google_def_rev_link && !empty($place->url) ? $place->url : self::allreview_url($provider, $pid, $place->url);
                 return $this->capture('grw_anchor', $url, $cls($o, 'wp-google-url'), __('See All Reviews', 'widget-google-reviews'), $options, __('All reviews', 'widget-google-reviews'));
             },
         );
@@ -372,7 +379,7 @@ class View {
             return $wide && $options->slider_hide_prevnext ? ' style="--slider-offset:0px"' : '';
         };
         $p['frame'] = 'grw-header-inner';
-        echo Card_Engine::render((object) array('provider' => 'google'), $model, $p);
+        echo Card_Engine::render((object) array('provider' => self::lead($place)[0]), $model, $p);
         return true;
     }
 
@@ -454,9 +461,36 @@ class View {
         return Badge_Live::summary($businesses);
     }
 
-    // The Google place id behind a header's links: a summary links to its first place.
-    private static function place_id($place) {
-        return $place->provider === 'summary' && !empty($place->wr) ? substr($place->wr, strlen('google:')) : $place->id;
+    // The platform and id of the place a header's stars and links are of: a summary's first place, which its wr holds as "<provider>:<id>".
+    private static function lead($place) {
+        return $place->provider === 'summary' ? explode(':', $place->wr, 2) : array($place->provider, $place->id);
+    }
+
+    // Google's phrases are translated whole; other platforms' names go into $pattern.
+    private static function phrase($platforms, $google, $pattern) {
+        return $platforms === array('google') ? $google : sprintf($pattern, implode(', ', array_map('ucfirst', $platforms)));
+    }
+
+    private function logos($platforms, $inner = '', $cls = '') {
+        if (count($platforms) < 2) return $this->logo($platforms[0], $inner, $cls);
+        return '<span class="rpi-logos' . ($cls ? ' ' . $cls : '') . '" aria-hidden="true">' . implode('', array_map(array($this, 'logo'), $platforms)) . $inner . '</span>';
+    }
+
+    private static function writereview_url($provider, $pid) {
+        switch ($provider) {
+            case 'google':      return 'https://search.google.com/local/writereview?placeid=' . $pid;
+            case 'tripadvisor': return 'https://www.tripadvisor.com/UserReview-d' . $pid;
+            case 'yelp':        return 'https://www.yelp.com/writeareview/biz/' . $pid;
+        }
+    }
+
+    // $url is the place's own page, where Yelp lists its reviews.
+    private static function allreview_url($provider, $pid, $url) {
+        switch ($provider) {
+            case 'google':      return 'https://search.google.com/local/reviews?placeid=' . $pid;
+            case 'tripadvisor': return 'https://www.tripadvisor.com/Review-d' . $pid;
+            case 'yelp':        return $url;
+        }
     }
 
     function grw_place($rating, $place, $place_img, $reviews, $options, $show_powered = true, $wide = false) {
@@ -466,7 +500,7 @@ class View {
             if ($options->hide_writereview) return;
             ?><div class="wp-google-wr"><?php
                 echo $this->grw_anchor(
-                    'https://search.google.com/local/writereview?placeid=' . self::place_id($place),
+                    'https://search.google.com/local/writereview?placeid=' . self::lead($place)[1],
                     '',
                     __('review us on', 'widget-google-reviews'),
                     $options,
@@ -505,7 +539,7 @@ class View {
                                 ?></div><?php
                                 break;
                             case 'stars':
-                                echo $this->stars($rating, $options, '', $options->header_hide_grade ? '' : esc_html($rating));
+                                echo $this->stars($rating, 'google', $options, '', $options->header_hide_grade ? '' : esc_html($rating));
                                 break;
                             case 'based':
                                 if (!$options->hide_based_on && isset($place->review_count)) {
@@ -577,9 +611,11 @@ class View {
         return __('Poor', 'widget-google-reviews');
     }
 
-    function grw_powered($logo_only = false, $cls = '') {
-        $label = $logo_only ? 'Google' : __('powered by Google', 'widget-google-reviews');
-        ?><div class="wp-google-powered<?php if ($cls) echo ' ' . $cls; ?>" role="img" aria-label="<?php echo esc_attr($label); ?>"><?php if (!$logo_only) echo 'powered by '; ?><span class="rpi-goog" aria-hidden="true"></span></div><?php
+    function grw_powered($logo_only = false, $cls = '', $platforms = array('google')) {
+        $label = self::phrase($platforms, $logo_only ? 'Google' : __('powered by Google', 'widget-google-reviews'), $logo_only ? '%s' : __('powered by %s', 'widget-google-reviews'));
+        $mark = count($platforms) > 1 ? $this->logos($platforms)
+            : '<span class="' . esc_attr($platforms[0] === 'google' ? 'rpi-goog' : 'rpi-wordmark rpi-wordmark-' . $platforms[0]) . '" aria-hidden="true"></span>';
+        ?><div class="wp-google-powered<?php if ($cls) echo ' ' . $cls; ?>" role="img" aria-label="<?php echo esc_attr($label); ?>"><?php if (!$logo_only) echo 'powered by '; echo $mark; ?></div><?php
     }
 
     function grw_place_reviews($reviews, $options, $is_admin = false) {
@@ -587,6 +623,7 @@ class View {
         ?><div class="rpi-flx rpi-col16"><?php
         $place_id = null;
         $place_url = null;
+        $provider = null;
 
         $hr = false;
         if (count($reviews) > 0) {
@@ -595,6 +632,7 @@ class View {
                 if (!$place_id) {
                     $place_id = $review->biz_id;
                     $place_url = $review->biz_url;
+                    $provider = $review->provider;
                 }
                 if ($pagination > 0 && $pagination <= $i++) {
                     $hr = true;
@@ -607,8 +645,8 @@ class View {
         ?><a class="wp-google-url" href="#" onclick="return rplg_next_reviews.call(this, 'wp-google', <?php echo $pagination; ?>);"><?php
             echo __('More reviews', 'widget-google-reviews');
         ?></a><?php
-        } else {
-            $reviews_link = $options->google_def_rev_link ? $place_url : 'https://search.google.com/local/reviews?placeid=' . $place_id;
+        } elseif ($place_id) {
+            $reviews_link = $options->google_def_rev_link ? $place_url : self::allreview_url($provider, $place_id, $place_url);
             $this->grw_anchor($reviews_link, 'wp-google-url', __('See All Reviews', 'widget-google-reviews'), $options, __('All reviews', 'widget-google-reviews'));
         }
     }
@@ -630,7 +668,7 @@ class View {
                     }
                     $this->review_time($review, $options);
                     ?><div class="wp-google-feedback">
-                        <?php echo $this->stars($review->rating, $options);
+                        <?php echo $this->stars($review->rating, $review->provider, $options);
                         if (!empty($review->text)) { ?><span class="wp-google-text"><?php echo $this->text($review->text); ?></span><?php }
                     ?></div>
                 </div>
@@ -660,7 +698,7 @@ class View {
                         $this->review_time($review, $options);
                     ?></div>
                 </div>
-                <?php echo $this->stars($review->rating, $options); ?>
+                <?php echo $this->stars($review->rating, $review->provider, $options); ?>
                 <div class="rpi-flx rpi-col4"><?php
                     $this->review_body($review, $options);
                 ?></div><?php
@@ -700,7 +738,7 @@ class View {
             },
             // A logo drawn by ::before would clash with the stars' own pseudo-elements, so the stars get a wrapper that carries it.
             'stars' => function($review, $o) use ($options) {
-                $stars = $this->stars($review->rating, $options, $o['logo'] ? '' : $o['cls']);
+                $stars = $this->stars($review->rating, $review->provider, $options, $o['logo'] ? '' : $o['cls']);
                 return $o['logo'] ? '<span class="' . trim('rpi-logo rpi-logo-' . esc_attr($review->provider) . ' ' . $o['cls']) . '">' . $stars . '</span>' : $stars;
             },
             // The admin's hide control rides in the text block: the engine has no slot of its own for it.
@@ -847,17 +885,23 @@ class View {
         echo '<a href="' . esc_url($url) . '"' . ($class ? ' class="' . $class . '"' : '') . ($options->open_link ? ' target="_blank"' : '') . ' rel="' . ($options->nofollow_link ? 'nofollow ' : '') . 'noopener"' . $al . (empty($onclick) ? '' : ' onclick="' . $onclick . '"') . '>' . esc_html($text) . $after_raw . '</a>';
     }
 
-    // $num is the rating printed with the stars, '' for the stars alone.
-    private function stars($rating, $options, $cls = '', $num = '', $first = false, $one = false) {
+    private function stars($rating, $provider, $options, $cls = '', $num = '', $first = false, $one = false) {
         $icon = isset($options->star_icon) ? $options->star_icon : '';
         $label = $this->grw_rating_label($options, $rating);
-        if ($icon !== 'tile' && $icon !== 'round') {
+        $tile = $icon === 'tile' || $icon === 'round';
+        $own = $icon === '' && ($provider === 'yelp' || $provider === 'tripadvisor');
+        if (!$tile && !$own) {
             return '<span class="' . trim('rpi-stars ' . ($first ? 'rpi-stars-first ' : '') . $cls) . '"' . $label .
                 ' style="--rating:' . esc_attr($rating) . ($one ? ';--stars:1' : '') . '">' . $num . '</span>';
         }
         $tiles = str_repeat('<i></i>', $one ? 1 : 5);
+        $inner = $first ? $tiles . $num : $num . $tiles;
+        if ($own) {
+            // Their tiles show half stars, which stars.css draws from data-stars: x.8 and x.9 are the next whole one, x.3 to x.7 a half.
+            return '<span class="' . trim('rpi-stars-' . $provider . ' ' . $cls) . '"' . $label . ' data-stars="' . esc_attr(floor((float) $rating * 2 + 0.4) / 2) . '">' . $inner . '</span>';
+        }
         return '<span class="' . trim('rpi-stars-tile ' . ($icon === 'round' ? 'rpi-stars-round ' : '') . $cls) . '"' . $label .
-            ' style="--rating:' . esc_attr($rating) . '">' . ($first ? $tiles . $num : $num . $tiles) . '</span>';
+            ' style="--rating:' . esc_attr($rating) . '">' . $inner . '</span>';
     }
 
     function grw_rating_label($options, $rating) {
@@ -868,9 +912,9 @@ class View {
         return empty($options->aria_label) || empty($aria_label) ? '' : (empty($role) ? '' : ' role="' . $role . '"') . ' aria-label="' . $aria_label . '"';
     }
 
-    // A photo that fails to load becomes $fallback by its own onerror, before the widget's scripts load; outerHTML parses that markup again, so it is encoded whole, its own entities included (esc_attr() leaves them single).
+    // A photo that fails to load becomes $fallback by its own onerror, before the widget's scripts load; the markup is percent-encoded because entities in an attribute break where a theme or builder decodes the page's entities once.
     function grw_image($src, $alt, $lazy, $fallback, $atts = '', $cls = '') {
-        ?><div class="grw-img-wrap<?php if ($cls) echo ' ' . $cls; ?>"><img class="grw-img" src="<?php echo esc_url($src); ?>"<?php if ($lazy) { ?> loading="lazy"<?php } ?> alt="<?php echo esc_attr($alt); ?>" width="50" height="50" data-fallback="<?php echo esc_textarea($fallback); ?>" onerror="this.outerHTML=this.dataset.fallback" <?php echo $atts; ?>></div><?php
+        ?><div class="grw-img-wrap<?php if ($cls) echo ' ' . $cls; ?>"><img class="grw-img" src="<?php echo esc_url($src); ?>"<?php if ($lazy) { ?> loading="lazy"<?php } ?> alt="<?php echo esc_attr($alt); ?>" width="50" height="50" data-fallback="<?php echo rawurlencode($fallback); ?>" onerror="this.outerHTML=decodeURIComponent(this.dataset.fallback)" <?php echo $atts; ?>></div><?php
     }
 
     // A place with a broken photo shows the storefront, a person the letter avatar: the same in the CDN view.js and brb.

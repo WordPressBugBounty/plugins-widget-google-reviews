@@ -152,6 +152,12 @@
     --goog-height: var(--head-logo-size, 1.15em);
 }
 
+/* icons.css lays a row of logos out as a block; here it stands on the line of "powered by", as a wordmark does. */
+.wp-gr .wp-google-powered .rpi-logos {
+    display: inline-flex;
+    vertical-align: middle;
+}
+
 .wp-gr .grw-img {
     position: relative !important;
     min-width: var(--img-size) !important;
@@ -231,11 +237,9 @@
     text-align: var(--align, start)!important;
 }
 
-.wp-gr .grw-header .rpi-stars,
-.wp-gr .grw-header .rpi-stars-tile {
-    --star-size: var(--head-star-size, var(--rpi-star-size, 18px));
+.wp-gr .grw-header {
+    --rpi-star-size: var(--head-star-size, 20px);
 }
-
 /* stars.css aligns the plain stars by this variable and leaves the tiles to their parent. */
 .wp-gr .rpi-stars-tile {
     --star-empty-color: rgba(128, 128, 128, .35);
@@ -451,8 +455,7 @@
     vertical-align: middle!important;
 }
 
-.wp-gr .rpi-stars + .wp-google-text,
-.wp-gr .rpi-stars-tile + .wp-google-text {
+.wp-gr .wp-google-feedback > * + .wp-google-text {
     padding-left: 4px!important
 }
 
@@ -1329,7 +1332,7 @@
 }
 
 /* A logo in front of the stack is its first disc: the avatars overlap it as they overlap each other. */
-.wp-gr .rpi-rate .rpi-logo:not(:has(> :is(.rpi-stars, .rpi-stars-tile))) + .grw-avatars {
+.wp-gr .rpi-rate .rpi-logo:empty + .grw-avatars {
     margin-inline-start: calc(-8px - var(--gap, 0px))!important;
 }
 

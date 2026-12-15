@@ -1,5 +1,10 @@
 == Changelog ==
 
+= 7.3.4 =
+* New: Yelp and TripAdvisor reviews: paste the link to the business page into the place search to connect it.
+* Improved: a shortcode typed in a review is always shown as plain text.
+* Fixed: broken layout and stray text around reviewer photos with some themes and page builders.
+
 = 7.3.3 =
 * New: badge designs "Large stars" and "Large rating".
 * New: slider designs "Large stars header" and "Large rating header".

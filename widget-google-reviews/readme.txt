@@ -3,7 +3,7 @@ Contributors: widgetpack
 Tags: google reviews, reviews, review slider, review widget, testimonials
 Requires PHP: 7.2
 Tested up to: 7.2
-Stable tag: 7.3.3
+Stable tag: 7.3.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -150,6 +150,9 @@ The widget on your site loads its scripts, styles and images from your own site.
 
 = RichPlugins connect service =
 Used when you connect or update a Google place without your own Google API key: the search on the Create Widget page, the first 10 reviews of the place and the "Update reviews" button on the Places page use app.richplugins.com. It receives what you enter to find the place or the place's ID, the language of the reviews, your site URL and the plugin's connection code. The same server is asked once when you open the debug information on the Support page. [Terms of Service](https://richplugins.com/terms), [Privacy Policy](https://richplugins.com/privacy-policy).
+
+= Yelp and TripAdvisor through RichPlugins =
+Used when you paste the link to a Yelp or TripAdvisor page on the Create Widget page and when you click "Update reviews" for such a place on the Places page: app.richplugins.com finds the business and returns its reviews. It receives the link or the business ID, the language of the reviews, your site URL and the plugin's connection code. The reviewers' photos and the business photo are then downloaded from Yelp or TripAdvisor to your site. RichPlugins: [Terms of Service](https://richplugins.com/terms), [Privacy Policy](https://richplugins.com/privacy-policy). Yelp: [Terms of Service](https://www.yelp.com/static?p=tos), [Privacy Policy](https://www.yelp.com/tos/privacy_policy). Tripadvisor: [Terms of Use](https://tripadvisor.mediaroom.com/us-terms-of-use), [Privacy Policy](https://tripadvisor.mediaroom.com/us-privacy-policy).
 
 = RichPlugins feedback =
 Only when you send it: the reason and comment you give in the dialog shown when you deactivate the plugin, with the plugin's version, and the rating, e-mail and message you send from the "How's RichPlugins so far?" box in the widget editor go to admin.richplugins.com. [Terms of Service](https://richplugins.com/terms), [Privacy Policy](https://richplugins.com/privacy-policy).

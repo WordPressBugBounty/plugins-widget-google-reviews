@@ -129,14 +129,15 @@ class Activator {
 
         $this->add_columns($biz, $biz_colms, array(
             'review_count' => 'INTEGER',
-            'map_url'      => 'VARCHAR(512)'
+            'map_url'      => 'TEXT',
+            'platform'     => 'VARCHAR(32)'
         ) + Place_Settings::COLUMNS);
         $this->add_columns($rev, $rev_colms, array(
             'hide'       => "VARCHAR(1) DEFAULT '' NOT NULL",
             'images'     => 'TEXT',
             'reply'      => 'TEXT',
             'reply_time' => 'INTEGER',
-            'url'        => 'VARCHAR(255)',
+            'url'        => 'TEXT',
             'provider'   => 'VARCHAR(32)'
         ));
 
@@ -232,9 +233,24 @@ class Activator {
             $this->database->migrate_review_texts();
         }
 
+        if (version_compare($last_active_version, '7.3.4', '<')) {
+            // MODIFY without COLLATE moves the column to the table's default charset, which may hold fewer characters.
+            $colls = $this->database->collations(array(Database::BUSINESS_TABLE, Database::REVIEW_TABLE));
+            foreach (array(Database::BUSINESS_TABLE => array('url', 'website', 'map_url'), Database::REVIEW_TABLE => array('url')) as $name => $columns) {
+                foreach ($columns as $column) {
+                    $collation = isset($colls[$name]['columns'][$column]) ? ' COLLATE ' . $colls[$name]['columns'][$column] : '';
+                    $wpdb->query("ALTER TABLE {$wpdb->prefix}{$name} MODIFY COLUMN `{$column}` TEXT{$collation}");
+                }
+            }
+        }
+
         if (!$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $text))) {
             $this->database->create_text_table();
             $this->database->migrate_review_texts();
+        }
+
+        if (!$wpdb->get_results($wpdb->prepare("SHOW INDEX FROM {$rev} WHERE Key_name = %s", 'grp_review_id'))) {
+            $wpdb->query("ALTER TABLE {$rev} ADD INDEX grp_review_id (`review_id`)");
         }
 
         $this->database->align_collations();

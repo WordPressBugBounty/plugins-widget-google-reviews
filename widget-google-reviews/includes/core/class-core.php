@@ -314,7 +314,7 @@ class Core {
                     'address'             => empty($place->address) ? null : $place->address,
                     'rating'              => $rating,
                     'review_count'        => $review_count,
-                    'provider'            => 'google'
+                    'provider'            => Place_Settings::platform($place)
                 )
             ));
 
@@ -368,15 +368,17 @@ class Core {
         }
         $place_ids_phs = implode(',', array_fill(0, count($place_ids), '%d'));
 
-        // One text join per language in order of preference: the first text found is shown, the review's own language last.
+        // A join by one code finds one row at most (the text table is unique by review and code), so no review comes twice.
+        $aliases = array();
+        foreach ($langs as $l) {
+            $aliases = array_merge($aliases, $this->get_lang_aliases($l));
+        }
+        $aliases = array_values(array_unique($aliases));
         $joins = array();
         $texts = array();
-        $aliases = array();
-        foreach (array_values($langs) as $i => $l) {
-            $a = $this->get_lang_aliases($l);
-            $joins[] = "LEFT JOIN {$wpdb->prefix}" . Database::TEXT_TABLE . " tl{$i} ON tl{$i}.review_id = r.review_id AND tl{$i}.lang IN (" . implode(',', array_fill(0, count($a), '%s')) . ")";
+        foreach (array_keys($aliases) as $i) {
+            $joins[] = "LEFT JOIN {$wpdb->prefix}" . Database::TEXT_TABLE . " tl{$i} ON tl{$i}.review_id = r.review_id AND tl{$i}.lang = %s";
             $texts[] = "tl{$i}.text";
-            $aliases = array_merge($aliases, $a);
         }
         $lang_phs = implode(',', array_fill(0, count($aliases), '%s'));
         $has_text = implode(' OR ', array_map(function($t) { return $t . ' IS NOT NULL'; }, $texts));
@@ -389,7 +391,7 @@ class Core {
                 LEFT JOIN {$wpdb->prefix}" . Database::TEXT_TABLE . " t0
                     ON t0.review_id = r.review_id AND t0.lang = r.language
                 WHERE r.google_place_id IN ({$place_ids_phs}){$where_r}
-                  AND r.author_url IS NOT NULL
+                  AND (r.author_url IS NOT NULL OR r.provider <> 'google')
                   AND (%d = 1 OR {$has_text} OR r.language IN ({$lang_phs}) OR r.language IS NULL OR r.language = '')
                   AND NOT EXISTS (
                       SELECT 1 FROM {$wpdb->prefix}" . Database::REVIEW_TABLE . " r2

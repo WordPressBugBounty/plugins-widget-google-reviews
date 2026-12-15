@@ -33,7 +33,6 @@ function grw_steps(root, cfg) {
         presetName: null,
         cards: {},
         device: 'desktop',
-        credits: -1,
         autosave: pref.get()
     };
 
@@ -412,7 +411,6 @@ function grw_steps(root, cfg) {
                 if (!state.tiles.includes(t)) return;
                 if (err) { t.lang = was; t.connected = wasOn; redrawStart(); return toast(err, 'error'); }
                 addTile({id: t.id, name: result.name, photo: result.photo, rating: result.rating, total: result.user_ratings_total, address: t.address, lang, connected: true});
-                if (result.credits > -1) state.credits = result.credits;
                 redrawStart();
             };
             if (V.hasKey) connect({id: t.id, lang}, done);
@@ -429,17 +427,16 @@ function grw_steps(root, cfg) {
             const busy = toast('Connecting <b>' + esc(place.name) + '</b>…');
             const done = (err, result) => {
                 busy.remove();
-                if (!err) rememberPlace({id: place.id, name: result.name || place.name, address: place.address || '', photo: result.photo || '', rating: result.rating ? Number(result.rating).toFixed(1) : '', total: result.user_ratings_total || 0, lang: place.lang});
+                if (!err) rememberPlace({id: place.id, name: result.name || place.name, address: place.address || '', photo: result.photo || '', rating: result.rating ? Number(result.rating).toFixed(1) : '', total: result.user_ratings_total || 0, lang: place.lang, provider: place.provider});
                 // A place removed while it connected stays removed.
                 if (!state.tiles.some(t => key(t) === k)) return;
                 if (err) { state.tiles = state.tiles.filter(t => key(t) !== k); redrawStart(); return toast(err, 'error'); }
                 addTile({id: place.id, name: result.name, photo: result.photo, rating: result.rating, total: result.user_ratings_total, address: place.address, lang: place.lang, connected: true});
-                if (result.credits > -1) state.credits = result.credits;
-                toast('<b>' + esc(result.name || place.name) + '</b> connected.' + (state.credits > -1 ? '<br>' + state.credits + ' attempts remaining (without your API key).' : ''));
+                toast('<b>' + esc(result.name || place.name) + '</b> connected.' + (result.credits > -1 ? '<br>' + result.credits + ' attempts remaining (without your API key).' : ''));
                 redrawStart();
             };
             if (V.hasKey) connect({id: place.id, lang: place.lang}, done);
-            else frameConnect({id: place.id, lang: place.lang, local_img: true}, done);
+            else frameConnect({id: place.id, provider: place.provider, lang: place.lang, local_img: true}, done);
         };
         if (V.hasKey) localSearch(search, onPick, state.toSearch);
         else frameSearch(search, onPick, () => { drawTiles(); drawGrid(); }, state.toSearch);
@@ -449,7 +446,10 @@ function grw_steps(root, cfg) {
     function tile(t, onRemove, onLang, onAdd) {
         const stars = t.rating ? '<span class="rpi-stars" style="--rating:' + Number(t.rating) + '">' + Number(t.rating).toFixed(1) + '</span>' : '';
         const total = t.total ? '(' + Number(t.total).toLocaleString() + ')' : (t.connected || !t.lang ? '' : 'Connecting…');
-        const langList = (rpi.Langs && rpi.Langs.google) || [];
+        const provider = (V.places.find(p => p.id === t.id) || {}).provider;
+        // A code the platform's list lacks (a language the place's reviews are stored in, a code of an older version) stays a choice of its own.
+        const langList = [...(rpi.Langs && (rpi.Langs[provider] || rpi.Langs.google) || [])];
+        if (langList.length && t.lang && !langList.some(l => l.v === t.lang)) langList.push({v: t.lang, t: t.lang});
         // Closed it reads as the code, open it lists full names: a code label with a transparent select laid over it.
         const langOpts = (choosing(t) ? '<option value="" disabled selected>Language…</option>' : '<option value=""' + (t.lang ? '' : ' selected') + '>All languages</option>') +
             langList.map(l => '<option value="' + esc(l.v) + '"' + (l.v === t.lang ? ' selected' : '') + '>' + esc(l.t) + '</option>').join('');
@@ -489,11 +489,25 @@ function grw_steps(root, cfg) {
         const empty = h('div', {class: 'grw-badge-modal-empty', hidden: true}, 'No place matches.');
         const foot = h('div', {class: 'grw-badge-modal-foot'});
         const btn = h('button', {type: 'button', class: 'button button-primary', disabled: true}, 'Use this business');
-        const rows = places.map(p => h('label', {class: 'grw-badge-row grw-badge-pick'},
-            '<input type="checkbox"' + (added.has(key(p)) ? ' checked disabled' : '') + '>' +
-            '<img class="grw-badge-tile-photo" alt="" width="32" height="32" src="' + esc(p.photo || V.blank) + '" onerror="this.src=\'' + esc(V.blank) + '\'">' +
-            '<span><b>' + esc(p.name) + '</b><small>' + esc(p.address) + '</small></span>'));
-        const picked = () => places.filter((p, i) => rows[i].firstElementChild.checked && !rows[i].firstElementChild.disabled);
+        // A place with reviews in several languages is added in the one its select stands on; a place already on the page in that language is not added again.
+        const sels = places.map(p => (p.langs || []).length > 1 ? grw_lang_select(p.langs) : null);
+        const lang = i => sels[i] ? sels[i].value : places[i].lang;
+        const rows = places.map((p, i) => {
+            const row = h('label', {class: 'grw-badge-row grw-badge-pick'},
+                '<input type="checkbox">' +
+                '<img class="grw-badge-tile-photo" alt="" width="32" height="32" src="' + esc(p.photo || V.blank) + '" onerror="this.src=\'' + esc(V.blank) + '\'">' +
+                '<span><b>' + esc(p.name) + '</b><small>' + esc(p.address) + '</small></span>');
+            const box = row.firstElementChild;
+            const mark = () => { const on = added.has(p.id + '|' + lang(i)); box.checked = on || box.checked && !box.disabled; box.disabled = on; };
+            if (sels[i]) {
+                sels[i].setAttribute('aria-label', 'Review language');
+                sels[i].onchange = mark;
+                row.append(sels[i]);
+            }
+            mark();
+            return row;
+        });
+        const picked = () => places.map((p, i) => Object.assign({}, p, {lang: lang(i)})).filter((p, i) => rows[i].firstElementChild.checked && !rows[i].firstElementChild.disabled);
         const close = () => { modal.remove(); };
         list.onchange = () => {
             const n = picked().length;
@@ -535,7 +549,7 @@ function grw_steps(root, cfg) {
     }
 
     function connect(params, cb) {
-        post('grw_connect_google', {id: params.id, url: params.url || '', lang: params.lang || '', local_img: 'true', token: params.token || '', feed_id: '', v: Date.now()}, res => {
+        post('grw_connect_google', {id: params.id, provider: params.provider || '', lang: params.lang || '', local_img: 'true', token: params.token || '', feed_id: '', v: Date.now()}, res => {
             if (res.status === 'success') cb(null, res.result);
             else cb(errorOf(res) || 'Connection failed, please try again.');
         });
@@ -545,6 +559,10 @@ function grw_steps(root, cfg) {
        inline. Messages: place (a suggestion was picked), connect (a signed connect request),
        resize (content height). The parent asks for a signature with {action:'connect', params}. */
     let frame = null, frameCb = null, frameTimer = null, frameOn = null, listening = false;
+    function fitFrame(height) {
+        frame.style.height = height + 'px';
+        frame.parentNode.classList.toggle('grw-badge-search-open', height > frame.parentNode.offsetHeight);
+    }
     function frameSearch(host, onPick, redraw, focus) {
         // The frame being replaced can no longer sign what it was asked to.
         if (frameCb) {
@@ -554,9 +572,17 @@ function grw_steps(root, cfg) {
             cb('The connection was interrupted, please pick the place again.');
         }
         const f = frame = h('iframe', {class: 'grw-badge-frame', src: CONNECT_URL + '?inline=1&authcode=' + encodeURIComponent(V.authcode) + '&lang=' + encodeURIComponent(V.lang), title: 'Find your business'});
-        host.append(frame);
+        host.append(frame, h('p', {class: 'grw-badge-search-platforms'},
+            '<span>Additional supported platforms:</span>' +
+            '<span class="rpi-logo rpi-logo-yelp"><span>Yelp,</span></span>' +
+            '<span class="rpi-logo rpi-logo-tripadvisor"><span>TripAdvisor</span></span>' +
+            '<span class="grw-tip" tabindex="0" role="img" aria-label="Info" aria-describedby="grw-tip-platforms">' +
+                '<span class="dashicons dashicons-info-outline grw-badge-note-ico" aria-hidden="true"></span>' +
+                '<span class="grw-tip-text" id="grw-tip-platforms" role="tooltip">To connect a Yelp or TripAdvisor business, paste the link to its page into the search field, for example:<br>' +
+                    'https://www.yelp.com/biz/your-business-name-city<br>https://www.tripadvisor.com/Restaurant_Review-g....-d....-Reviews-Your_Place.html</span>' +
+            '</span>'));
         // The field alone: the frame keeps its list open inside, its 68px box would show the top of it; the next keystroke resizes the frame again.
-        foldSearch = () => { if (frame.offsetHeight > host.offsetHeight) frame.style.height = '40px'; };
+        foldSearch = () => { if (frame.offsetHeight > host.offsetHeight) fitFrame(40); };
         if (focus) frame.addEventListener('load', () => frame.focus());
         // Its page posts its height as soon as it runs; a blocked frame stays silent, while its load event fires on the error page too.
         const silent = setTimeout(() => {
@@ -570,7 +596,9 @@ function grw_steps(root, cfg) {
             if (e.origin !== CONNECT_ORIGIN || !e.data || !frame || !frame.isConnected || e.source !== frame.contentWindow) return;
             frameOn.heard();
             const d = e.data;
-            if (d.action === 'resize' && d.height) frame.style.height = Math.min(600, Math.max(40, d.height)) + 'px';
+            if (d.action === 'resize' && d.height) {
+                fitFrame(Math.min(600, Math.max(40, d.height)));
+            }
             if (d.action === 'place' && d.place) frameOn.pick(d.place);
             if (d.action === 'connect') {
                 // Either the answer to our signature request or, on the non-inline page, its own Connect button.
@@ -583,7 +611,6 @@ function grw_steps(root, cfg) {
                     if (cb) return cb(err, result);
                     if (err) return toast(err, 'error');
                     addTile({id: d.id, name: result.name, photo: result.photo, rating: result.rating, total: result.user_ratings_total, lang: d.lang, connected: true});
-                    if (result.credits > -1) state.credits = result.credits;
                     toast('<b>' + esc(result.name) + '</b> connected.');
                     frameOn.redraw();
                 });

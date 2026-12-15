@@ -81,11 +81,11 @@ class Google_Connect {
                 $lang = empty($_POST['lang']) ? null : sanitize_text_field(wp_unslash($_POST['lang']));
                 $pid = isset($_POST['id']) ? sanitize_text_field(wp_unslash($_POST['id'])) : '';
                 $local_img = $this->utils->local_img($pid, isset($_POST['local_img']) ? filter_var(wp_unslash($_POST['local_img']), FILTER_VALIDATE_BOOLEAN) : true);
-                $key = get_option('grw_google_api_key');
+                $place = $this->dao->get_place($pid);
 
-                if ($key && strlen($key) > 0) {
+                if (Google_Utils::by_key($place)) {
 
-                    $response = $this->utils->call('connect', $pid, $lang, $key, $local_img);
+                    $response = $this->utils->call('connect', $pid, $lang, get_option('grw_google_api_key'), $local_img);
 
                 } else {
 
@@ -101,15 +101,22 @@ class Google_Connect {
                             'siteurl'  => $siteurl,
                             'authcode' => $authcode
                         ];
+                        $provider = $place ? Place_Settings::platform($place) : (empty($_POST['provider']) ? 'google' : sanitize_text_field(wp_unslash($_POST['provider'])));
+                        // The service knows a Google place by its id and refuses "google" as a provider.
+                        if ($provider !== 'google') {
+                            $args['provider'] = $provider;
+                        }
                         if ($lang && strlen($lang) > 0) {
                             $args['lang'] = $lang;
                         }
                         if ($this->is_playground()) {
-                            $app_url = add_query_arg($args, $app_url);
+                            $app_url = add_query_arg(urlencode_deep($args), $app_url);
                             $response = $this->api_old->call($app_url, null, $local_img);
                         } else {
                             $response = $this->api_old->post($app_url, $args, null, $local_img);
                         }
+                    } else {
+                        $response = array('status' => 'failed', 'result' => array('error_message' => 'This place is updated through the RichPlugins service, and the request came without its signature. Please reload the page and try again.'));
                     }
                 }
 

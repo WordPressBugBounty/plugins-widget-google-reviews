@@ -889,7 +889,6 @@
 }
 
 .grw-place-name {
-    display: block;
     font-size: 14px;
 }
 
@@ -1195,6 +1194,64 @@
     border: 0;
 }
 
+/* Over the frame, on its own "Protected by reCAPTCHA" line under the 38px field; the frame's suggestions open over the same place. */
+.grw-badge-search-platforms {
+    position: absolute;
+    top: 40px;
+    left: 0;
+    right: 0;
+    z-index: 31;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    container-type: inline-size;
+    --logo-size: 12px;
+    font-size: 12px;
+    line-height: 16px;
+    color: #646970;
+    pointer-events: none;
+}
+
+.grw-badge-search-open > .grw-badge-search-platforms {
+    display: none;
+}
+
+@container (max-width: 540px) {
+    .grw-badge-search-platforms > span:first-child,
+    .grw-badge-search-platforms .rpi-logo > span {
+        display: none;
+    }
+}
+
+/* The text opens under the positioned line the tip stands in. */
+.grw-tip {
+    display: inline-flex;
+    cursor: help;
+    pointer-events: auto;
+}
+
+.grw-tip-text {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    box-sizing: border-box;
+    width: max-content;
+    max-width: min(384px, 100cqw);
+    margin-top: 6px;
+    padding: 8px 12px;
+    border-radius: 4px;
+    background: #1d2327;
+    color: #fff;
+    overflow-wrap: anywhere;
+    cursor: auto;
+}
+
+.grw-tip:is(:hover, :focus) .grw-tip-text {
+    display: block;
+}
+
 .grw-badge-input {
     width: 100%;
     max-width: 640px;
@@ -1497,6 +1554,11 @@
 
 .grw-badge-pick input {
     margin: 0;
+}
+
+.grw-badge-pick select {
+    flex: none;
+    margin-left: auto;
 }
 
 .grw-badge-pick span {

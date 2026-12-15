@@ -11,6 +11,11 @@ final class Place_Settings {
         'custom_photo' => 'VARCHAR(255)',
     );
 
+    // A place saved before the column existed is Google's.
+    public static function platform($place) {
+        return isset($place->platform) ? $place->platform : 'google';
+    }
+
     // MySQL hands a TINYINT back as a string, and old connections may hold 'true' / 'false'.
     public static function on($value) {
         return is_string($value) ? filter_var($value, FILTER_VALIDATE_BOOLEAN) : (bool) $value;

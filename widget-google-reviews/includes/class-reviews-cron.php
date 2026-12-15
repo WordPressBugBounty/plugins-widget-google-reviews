@@ -65,7 +65,7 @@ class Reviews_Cron {
         foreach ($this->dao->places_from((int) get_option('grw_revupd_cron_last')) as $place) {
             $own = isset($widgets[$place->place_id]) ? $widgets[$place->place_id] : array('feeds' => array(), 'conns' => array());
 
-            if (Place_Settings::refresh($place, $own['conns'])) {
+            if (Google_Utils::by_key($place) && Place_Settings::refresh($place, $own['conns'])) {
                 $langs = array();
                 foreach ($own['conns'] as $conn) {
                     $langs[isset($conn->lang) ? $conn->lang : ''] = true;
@@ -78,20 +78,16 @@ class Reviews_Cron {
                     return $flags ? in_array(true, $flags, true) : $this->dao->has_local_images($place->id);
                 };
 
-                $res = null;
                 foreach ($langs ? array_keys($langs) : array($this->dao->place_lang($place)) as $lang) {
                     $res = $this->google_utils->refresh($place, $lang, $local_img);
-                    if ($res === null) break 2;
                     if (!empty($res['result']['denied'])) {
                         $denied = get_option('grw_google_api_error');
                         break 2;
                     }
                 }
-                if ($res !== null) {
-                    array_push($place_ids, $place->id);
-                    foreach ($own['feeds'] as $id) {
-                        delete_transient('grw_feed_' . GRW_VERSION . '_' . $id . '_reviews');
-                    }
+                array_push($place_ids, $place->id);
+                foreach ($own['feeds'] as $id) {
+                    delete_transient('grw_feed_' . GRW_VERSION . '_' . $id . '_reviews');
                 }
             }
 

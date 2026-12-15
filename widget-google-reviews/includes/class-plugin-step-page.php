@@ -34,14 +34,17 @@ abstract class Plugin_Step_Page {
 
         $places = array();
         foreach ($this->dao->get_places() as $place) {
+            $langs = $this->places->langs($place);
             $places[] = array(
-                'id'      => $place->place_id,
-                'name'    => $place->name,
-                'address' => (string) $place->address,
-                'photo'   => Place_Settings::photo($place),
-                'rating'  => $place->rating > 0 ? number_format((float) $place->rating, 1, '.', '') : '',
-                'total'   => $place->review_count > 0 ? (int) $place->review_count : 0,
-                'lang'    => $this->dao->place_lang($place),
+                'id'       => $place->place_id,
+                'name'     => $place->name,
+                'address'  => (string) $place->address,
+                'photo'    => Place_Settings::photo($place),
+                'rating'   => $place->rating > 0 ? number_format((float) $place->rating, 1, '.', '') : '',
+                'total'    => $place->review_count > 0 ? (int) $place->review_count : 0,
+                'lang'     => $langs[0],
+                'langs'    => $langs,
+                'provider' => Place_Settings::platform($place),
             );
         }
 

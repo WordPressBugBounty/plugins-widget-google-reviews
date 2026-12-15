@@ -43,7 +43,8 @@ class Google_Api_New {
 
             if ($db_save) {
                 $old_place = $this->convert($json);
-                $this->dao->save($old_place, $local_img);
+                $error = $this->dao->save($old_place, $local_img);
+                if ($error) return array('status' => 'failed', 'result' => array('error_message' => $error));
             }
 
             $result = array(

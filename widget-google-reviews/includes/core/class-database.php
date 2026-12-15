@@ -20,14 +20,15 @@ class Database {
         $sql = "CREATE TABLE IF NOT EXISTS " . $wpdb->prefix . self::BUSINESS_TABLE . " (".
                "id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,".
                "place_id VARCHAR(80) NOT NULL,".
+               "platform VARCHAR(32),".
                "name VARCHAR(255) NOT NULL,".
                "photo VARCHAR(255),".
                "icon VARCHAR(255),".
                "address VARCHAR(255),".
                "rating DOUBLE PRECISION,".
-               "url VARCHAR(255),".
-               "map_url VARCHAR(512),".
-               "website VARCHAR(255),".
+               "url TEXT,".
+               "map_url TEXT,".
+               "website TEXT,".
                "review_count INTEGER,".
                "updated BIGINT(20),".
                "refresh TINYINT(1),".
@@ -46,7 +47,7 @@ class Database {
                "rating INTEGER NOT NULL,".
                "text VARCHAR(10000),".
                "time INTEGER NOT NULL,".
-               "url VARCHAR(255),".
+               "url TEXT,".
                "language VARCHAR(10),".
                "author_name VARCHAR(255),".
                "author_url VARCHAR(127),".
@@ -58,7 +59,8 @@ class Database {
                "hide VARCHAR(1) DEFAULT '' NOT NULL,".
                "PRIMARY KEY (`id`),".
                "UNIQUE INDEX grp_author_url_lang (`google_place_id`, `author_url`, `language`),".
-               "INDEX grp_google_place_id (`google_place_id`)".
+               "INDEX grp_google_place_id (`google_place_id`),".
+               "INDEX grp_review_id (`review_id`)".
                ") " . $charset_collate . ";";
 
         $this->execsql($sql);

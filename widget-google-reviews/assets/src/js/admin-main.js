@@ -438,15 +438,14 @@ jQuery(document).ready(function($) {
     var $placesTable = $('#grw-places');
     if ($placesTable.length) {
 
-        var hasKey = $placesTable.data('key') == 1,
-            nonce = $('#grw_nonce').val(),
+        var nonce = $('#grw_nonce').val(),
             iframe = null,
             iframeReady = false,
             iframeQueue = [],
             iframeCb = null,
             iframeTimer = null;
 
-        if (!hasKey) {
+        if ($placesTable.find('tr[data-key="0"]').length) {
             var lang = GRW_VARS.lang ? GRW_VARS.lang.toLowerCase().split(/[_-]/)[0] : '';
             iframe = document.createElement('iframe');
             iframe.id = 'gpidc';
@@ -498,7 +497,6 @@ jQuery(document).ready(function($) {
         function connect(params, cb) {
             $.post(ajaxurl, {
                 id          : params.id,
-                url         : params.url,
                 lang        : params.lang,
                 local_img   : params.local_img,
                 token       : params.token,
@@ -514,8 +512,8 @@ jQuery(document).ready(function($) {
         function updatePlace($row, lang) {
             $row.addClass('grw-place-busy');
 
-            var params = {id: $row.data('pid'), url: $row.data('url'), lang: lang, local_img: $row.find('.grw-place-fields [name=local_img]').prop('checked'), event: 'refresh'};
-            if (hasKey) {
+            var params = {id: $row.data('pid'), lang: lang, local_img: $row.find('.grw-place-fields [name=local_img]').prop('checked'), event: 'refresh'};
+            if ($row.data('key') == 1) {
                 connect(params, handle);
             } else {
                 iframeSend({params: params, action: 'connect'}, handle);
@@ -559,15 +557,10 @@ jQuery(document).ready(function($) {
                 return false;
             }
             // Reviews in several languages: the admin picks the one to update now.
-            var names = (rpi.Langs && rpi.Langs.google) || [],
-                body = document.createElement('div'),
-                select = document.createElement('select');
+            var body = document.createElement('div'),
+                select = grw_lang_select(langs);
             body.className = 'grw-place-fields';
             body.innerHTML = '<p>Reviews of this place were fetched in ' + langs.length + ' languages. Each update fetches one of them.</p>';
-            langs.forEach(function(code) {
-                var name = names.filter(function(l) { return l.v === code; })[0];
-                select.append(new Option(name ? name.t + ' (' + code + ')' : code, code));
-            });
             var label = document.createElement('label');
             label.className = 'grw-place-option';
             label.append('Language', select);
@@ -692,6 +685,15 @@ function grw_s2dmy(s) {
 }
 
 const GRW_TOAST = rpi.Toast({timeout: 25});
+
+function grw_lang_select(codes) {
+    const names = (rpi.Langs && rpi.Langs.google) || [], select = document.createElement('select');
+    codes.forEach(code => {
+        const name = names.find(l => l.v === code);
+        select.append(new Option(name ? name.t + ' (' + code + ')' : code, code));
+    });
+    return select;
+}
 
 // A modal over the Places list in the metrics of the widget page's picker: the page behind is inert, the trigger gets the focus
 // back. on.submit(done) runs the primary button, on.action(btn) the body's own buttons, on.cancel and on.close follow the body.

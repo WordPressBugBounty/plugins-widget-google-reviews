@@ -59,15 +59,20 @@ class Admin_Update {
         }
 
         ?>
-        <div id="grw-update-notice" class="notice notice-info is-dismissible">
-            <p style="font-size:14px;">
-                <b>Rich Showcase for Google Reviews:</b> your reviews have not been updated for more than <?php echo self::DAYS; ?> days.
-                <a href="<?php echo esc_url(admin_url('admin.php?page=grw-places')); ?>">Update reviews</a>
-                <button type="button" class="button-link" data-never style="margin-left:12px;color:#787c82;">Do not remind me again</button>
-            </p>
-            <p style="font-size:13px;color:#787c82;">
-                Enjoying the plugin? Rate it <a href="<?php echo esc_url(Admin_Rev::REVIEWS . '?rate=5#new-post'); ?>" target="_blank" rel="noopener" style="color:#ffb900;font-size:1.3em;letter-spacing:0.03em;text-decoration:none;">★★★★★</a>
-            </p>
+        <div id="grw-update-notice" class="notice is-dismissible" style="display:flex;padding-block:0;padding-inline-start:0;border-inline-start-color:#fabb08;">
+            <div style="display:flex;align-items:center;padding:0 10px;background:#fef6dc;">
+                <img src="<?php echo esc_url(GRW_ASSETS_URL . 'img/logo.png'); ?>" alt="" style="width:24px;mix-blend-mode:multiply;">
+            </div>
+            <div style="flex:1;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 24px;padding:12px;">
+                <p style="margin:0;font-size:14px;">
+                    <b>Rich Showcase for Google Reviews:</b> your reviews have not been updated for more than <?php echo self::DAYS; ?> days.
+                    <a href="<?php echo esc_url(admin_url('admin.php?page=grw-places')); ?>" style="margin-inline-end:12px;">Update reviews</a>
+                    <button type="button" class="button-link" data-never style="color:#787c82;">Do not remind me again</button>
+                </p>
+                <p style="margin:0;font-size:13px;color:#787c82;">
+                    Enjoying the plugin? Rate it <a href="<?php echo esc_url(Admin_Rev::REVIEWS . '?rate=5#new-post'); ?>" target="_blank" rel="noopener" style="color:#ffb900;font-size:1.3em;line-height:1;letter-spacing:0.03em;text-decoration:none;">★★★★★</a>
+                </p>
+            </div>
         </div>
         <script>
         document.addEventListener('click', function(e) {

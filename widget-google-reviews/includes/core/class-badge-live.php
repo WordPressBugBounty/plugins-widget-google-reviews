@@ -99,7 +99,8 @@ class Badge_Live {
             'rating'       => number_format($rating, 1, '.', ''),
             'review_count' => $total,
             'provider'     => 'summary',
-            'wr'           => 'google:' . $first->id,
+            'platforms'    => array_values(array_unique(wp_list_pluck($businesses, 'provider'))),
+            'wr'           => $first->provider . ':' . $first->id,
         )));
     }
 }

@@ -10,6 +10,7 @@ class Google_Dao {
         $this->helper = $helper;
     }
 
+    // Returns why the place was not saved, '' when it was.
     public function save($place, $local_img = true) {
         global $wpdb;
 
@@ -29,6 +30,9 @@ class Google_Dao {
             $db_place_id = $this->insert_place($place, $local_img, $log);
         }
         $this->log_last_error($wpdb);
+        if (!$db_place_id) {
+            return 'Could not save the place: ' . ($wpdb->last_error ? $wpdb->last_error : 'the database refused it') . '.';
+        }
 
         // Insert or update Google reviews
         if (isset($place->reviews)) {
@@ -107,6 +111,7 @@ class Google_Dao {
         }
 
         update_option('grw_save_log', implode('_', $log));
+        return '';
     }
 
     private function old_review_id($db_place_id, $review) {
@@ -156,7 +161,8 @@ class Google_Dao {
             'url'          => isset($place->url) ? $place->url     : null,
             'website'      => isset($place->website) ? $place->website : null,
             'icon'         => isset($place->icon) ? $place->icon : null,
-            'address'      => isset($place->formatted_address) ? $place->formatted_address : null,
+            'address'      => isset($place->formatted_address) ? $place->formatted_address : (isset($place->address) ? $place->address : null),
+            'platform'     => empty($place->provider) ? 'google' : $place->provider,
             'updated'      => round(microtime(true) * 1000)
         );
         if (isset($place->map_url) && strlen($place->map_url) > 0) {
